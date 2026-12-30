@@ -2,6 +2,7 @@ import {
   B, COLOR_NAMES, CubeState, D, F, L, R, U, WHITE, YELLOW,
   isRotation, pieceKind, rotateFace, type Cubie, type Move, type Vec3,
 } from "./cube";
+import { msg, t } from "../i18n/t";
 import { moveToToken, parseAlg, parseToken, tokenize } from "./notation";
 
 /**
@@ -14,19 +15,19 @@ import { moveToToken, parseAlg, parseToken, tokenize } from "./notation";
 export interface Stage { id: string; name: string; lesson: string }
 
 export const STAGES_3: Stage[] = [
-  { id: "daisy", name: "小花", lesson: "3x3/daisy" },
-  { id: "cross", name: "白色十字", lesson: "3x3/cross" },
-  { id: "corners", name: "底层角块", lesson: "3x3/corners" },
-  { id: "middle", name: "中层棱块", lesson: "3x3/middle" },
-  { id: "ycross", name: "黄色十字", lesson: "3x3/yellow-cross" },
-  { id: "yface", name: "黄色顶面", lesson: "3x3/yellow-face" },
-  { id: "tcorners", name: "顶层角块", lesson: "3x3/top-corners" },
-  { id: "tedges", name: "顶层棱块", lesson: "3x3/top-edges" },
+  { id: "daisy", name: msg("小花"), lesson: "3x3/daisy" },
+  { id: "cross", name: msg("白色十字"), lesson: "3x3/cross" },
+  { id: "corners", name: msg("底层角块"), lesson: "3x3/corners" },
+  { id: "middle", name: msg("中层棱块"), lesson: "3x3/middle" },
+  { id: "ycross", name: msg("黄色十字"), lesson: "3x3/yellow-cross" },
+  { id: "yface", name: msg("黄色顶面"), lesson: "3x3/yellow-face" },
+  { id: "tcorners", name: msg("顶层角块"), lesson: "3x3/top-corners" },
+  { id: "tedges", name: msg("顶层棱块"), lesson: "3x3/top-edges" },
 ];
 export const STAGES_2: Stage[] = [
-  { id: "corners", name: "白色底层", lesson: "2x2/first-layer" },
-  { id: "yface", name: "黄色顶面", lesson: "2x2/yellow-face" },
-  { id: "tcorners", name: "顶层角块", lesson: "2x2/top-corners" },
+  { id: "corners", name: msg("白色底层"), lesson: "2x2/first-layer" },
+  { id: "yface", name: msg("黄色顶面"), lesson: "2x2/yellow-face" },
+  { id: "tcorners", name: msg("顶层角块"), lesson: "2x2/top-corners" },
 ];
 
 export type Hint =
@@ -35,8 +36,9 @@ export type Hint =
       done: false;
       /** 阶段在 stagesFor(n) 里的下标 */
       stage: number;
-      title: string;
-      why: string;
+      /** 用函数是为了切换语言后能立即换成新语言 */
+      title: () => string;
+      why: () => string;
       tokens: string[];
       /** 这一步要关注的小块（home 坐标） */
       focus: Vec3[];
@@ -106,7 +108,7 @@ const TURN = (face: string, k: number) => ["", face, `${face}2`, `${face}'`][k];
 const ORDER = [0, 1, 3, 2];
 const join = (...parts: string[]) => parts.filter(Boolean).join(" ");
 const cost = (alg: string) => tokenize(alg).length;
-const nameOf = (ctx: Ctx, q: Cubie) => ctx.s.stickers(q).map((t) => COLOR_NAMES[t.color]).join("");
+const nameOf = (ctx: Ctx, q: Cubie) => ctx.s.stickers(q).map((x) => t(COLOR_NAMES[x.color])).reduce((a, b) => t("{a}{b}", { a, b }));
 
 /** 从白底标准朝向推出六面配色，再绕竖轴转 j 次 */
 function whiteDown(j: number): Colors {
@@ -272,7 +274,7 @@ function middleStep(ctx: Ctx) {
       if (!front || front.color !== c.colors[F]) continue;
       const right = c.targetFaces(p).includes(R);
       const alg = join(pre, right ? ALG.midRight : ALG.midLeft);
-      if (!best || cost(alg) < cost(best.alg)) best = { alg, q, side: right ? "右" : "左" };
+      if (!best || cost(alg) < cost(best.alg)) best = { alg, q, side: right ? msg("右") : msg("左") };
     }
   }
   if (best) return best;
@@ -320,24 +322,24 @@ export function nextHint(s: CubeState, fullFlower = false): Hint {
   const stages = stagesFor(s.n);
   if (!stages.length) throw new Error(`教练暂不支持 ${s.n} 阶`);
   const { ctx, pre } = orient(s);
-  const hint = (id: string, title: string, why: string, alg: string, focus: Cubie[] = []): Hint => ({
+  const hint = (id: string, title: () => string, why: () => string, alg: string, focus: Cubie[] = []): Hint => ({
     done: false, stage: stages.findIndex((x) => x.id === id), title, why,
     tokens: tokenize(alg), focus: focus.map((q) => q.home),
   });
 
   if (pre) {
     const first = s.n === 3 && !cross(ctx) ? "daisy" : "corners";
-    return hint(first, "先把白色放到底面", s.n === 3
-      ? "接下来一直让白色中心朝下、黄色中心朝上。整个魔方翻过去就行，各层都不用动。"
-      : "二阶没有中心块，我们选一个白色角块当基准，把它的白色转到底面。", pre);
+    return hint(first, () => t("先把白色放到底面"), () => s.n === 3
+      ? t("接下来一直让白色中心朝下、黄色中心朝上。整个魔方翻过去就行，各层都不用动。")
+      : t("二阶没有中心块，我们选一个白色角块当基准，把它的白色转到底面。"), pre);
   }
 
   const wantFlower = s.n === 3 && fullFlower && remaining(s, 0) > 0;
   if (wantFlower || (s.n === 3 && !cross(ctx))) {
     if (wantFlower || !flower(ctx)) {
       const { tokens, target } = daisyStep(ctx, fullFlower);
-      return hint("daisy", `把${nameOf(ctx, target)}棱块送到顶面`,
-        "让白色贴纸朝上，挨着黄色中心。四块白棱都到位，就像一朵黄心白瓣的小花。", tokens.join(" "), [target]);
+      return hint("daisy", () => t("把{piece}棱块送到顶面", { piece: nameOf(ctx, target) }),
+        () => t("让白色贴纸朝上，挨着黄色中心。四块白棱都到位，就像一朵黄心白瓣的小花。"), tokens.join(" "), [target]);
     }
     let best: { alg: string; q: Cubie } | undefined;
     for (const q of ctx.edges.filter((e) => isWhiteEdge(ctx, e) && petal(ctx, e)))
@@ -349,50 +351,59 @@ export function nextHint(s: CubeState, fullFlower = false): Hint {
         const alg = join(TURN("U", k), `${"RLUDFB"[side.face]}2`);
         if (!best || cost(alg) < cost(best.alg)) best = { alg, q };
       }
-    return hint("cross", `把${nameOf(ctx, best!.q)}棱块放到底面`,
-      "先转顶层，让花瓣侧面的颜色和侧面中心对上，再把那一面转半圈，白色就到底面了。", best!.alg, [best!.q]);
+    return hint("cross", () => t("把{piece}棱块放到底面", { piece: nameOf(ctx, best!.q) }),
+      () => t("先转顶层，让花瓣侧面的颜色和侧面中心对上，再把那一面转半圈，白色就到底面了。"), best!.alg, [best!.q]);
   }
 
   if (!firstLayer(ctx)) {
     const { alg, q, times } = cornerStep(ctx);
     return times
-      ? hint("corners", `把${nameOf(ctx, q)}角块放进底层`,
-        `让角块停在它目标位置的正上方（右前方），重复右手公式 ${ALG.trigger}，直到归位。这次要做 ${times} 遍。`, alg, [q])
-      : hint("corners", `把${nameOf(ctx, q)}角块顶出来`,
-        "它在底层，但位置或方向不对。做一遍右手公式把它换到顶层，再重新放。", alg, [q]);
+      ? hint("corners", () => t("把{piece}角块放进底层", { piece: nameOf(ctx, q) }),
+        () => t("让角块停在它目标位置的正上方（右前方），重复右手公式 {alg}，直到归位。这次要做 {n} 遍。", { alg: ALG.trigger, n: times }), alg, [q])
+      : hint("corners", () => t("把{piece}角块顶出来", { piece: nameOf(ctx, q) }),
+        () => t("它在底层，但位置或方向不对。做一遍右手公式把它换到顶层，再重新放。"), alg, [q]);
   }
   if (!twoLayers(ctx)) {
     const { alg, q, side } = middleStep(ctx);
     return side
-      ? hint("middle", `把${nameOf(ctx, q)}棱块插进中层`,
-        `棱块侧面颜色已和前面中心对上，它要去${side}边：先让它向反方向躲开，再连角带棱一起放回去。`, alg, [q])
-      : hint("middle", `把${nameOf(ctx, q)}棱块换出来`,
-        "它在中层，但位置或方向不对。对着它做一遍插入公式，它就会跑到顶层。", alg, [q]);
+      ? hint("middle", () => t("把{piece}棱块插进中层", { piece: nameOf(ctx, q) }),
+        () => t("棱块侧面颜色已和前面中心对上，它要去{side}边：先让它向反方向躲开，再连角带棱一起放回去。", { side: t(side) }), alg, [q])
+      : hint("middle", () => t("把{piece}棱块换出来", { piece: nameOf(ctx, q) }),
+        () => t("它在中层，但位置或方向不对。对着它做一遍插入公式，它就会跑到顶层。"), alg, [q]);
   }
   if (!yellowCross(ctx)) {
     const up = ctx.edges.filter((q) => ctx.has(q, YELLOW) && ctx.faceOfColor(q, YELLOW) === U).length;
     const { auf, times } = repeatAlg(ctx, ALG.yellowCross, yellowCross);
-    return hint("ycross", "拼出黄色十字",
-      `顶面现在是${up === 0 ? "一个黄点" : "两块黄棱"}。不用管角块，做这条公式，每做一遍都会更接近十字。${times > 1 ? `还需要 ${times} 遍。` : "做完就是十字。"}`,
+    return hint("ycross", () => t("拼出黄色十字"),
+      () => t("{now}不用管角块，做这条公式，每做一遍都会更接近十字。{rest}", {
+        now: up === 0 ? t("顶面现在是一个黄点。") : t("顶面现在是两块黄棱。"),
+        rest: times > 1 ? t("还需要 {n} 遍。", { n: times }) : t("做完就是十字。"),
+      }),
       join(auf, ALG.yellowCross), ctx.edges.filter((q) => ctx.has(q, YELLOW)));
   }
   if (!yellowFace(ctx)) {
     const { auf, times } = repeatAlg(ctx, ALG.sune, yellowFace);
-    return hint("yface", "把顶面全部变黄",
-      `这条公式只翻顶层角块。${times > 1 ? `摆好位置后做一遍，再重新观察，还需要 ${times} 遍。` : "摆好位置后做一遍，顶面就全黄了。"}`,
+    return hint("yface", () => t("把顶面全部变黄"),
+      () => times > 1
+        ? t("这条公式只翻顶层角块。摆好位置后做一遍，再重新观察，还需要 {n} 遍。", { n: times })
+        : t("这条公式只翻顶层角块。摆好位置后做一遍，顶面就全黄了。"),
       join(auf, ALG.sune), ctx.corners.filter((q) => ctx.has(q, YELLOW)));
   }
   const last = s.n === 3 ? "tedges" : "tcorners";
   const finish = ORDER.find((k) => k && allSolved(ctx.after(TURN("U", k))));
-  if (finish) return hint(last, "最后转一下顶层", "所有小块都排好了，把顶层转正就复原了。", TURN("U", finish));
+  if (finish) return hint(last, () => t("最后转一下顶层"), () => t("所有小块都排好了，把顶层转正就复原了。"), TURN("U", finish));
   if (!topCorners(ctx)) {
     const { auf, times } = repeatAlg(ctx, ALG.corners, topCorners);
-    return hint("tcorners", "给顶层角块换位",
-      `在侧面找一对颜色相同的角（像一双眼睛），有的话放到背面。这条公式会轮换另外三个角。${times > 1 ? `没有眼睛就任选一面先做一遍，一共 ${times} 遍。` : "做一遍就好。"}`,
+    return hint("tcorners", () => t("给顶层角块换位"),
+      () => times > 1
+        ? t("在侧面找一对颜色相同的角（像一双眼睛），有的话放到背面。这条公式会轮换另外三个角。没有眼睛就任选一面先做一遍，一共 {n} 遍。", { n: times })
+        : t("在侧面找一对颜色相同的角（像一双眼睛），有的话放到背面。这条公式会轮换另外三个角。做一遍就好。"),
       join(auf, ALG.corners), ctx.corners.filter((q) => ctx.has(q, YELLOW)));
   }
   const { auf, times } = repeatAlg(ctx, ALG.edges, upToAuf(allSolved));
-  return hint("tedges", "给顶层棱块换位",
-    `把已经拼好的那一侧放到背面，这条公式会轮换另外三块棱。${times > 1 ? "现在没有拼好的侧面，先做一遍就会出现，一共要两遍。" : "做一遍就好。"}`,
+  return hint("tedges", () => t("给顶层棱块换位"),
+    () => times > 1
+      ? t("把已经拼好的那一侧放到背面，这条公式会轮换另外三块棱。现在没有拼好的侧面，先做一遍就会出现，一共要两遍。")
+      : t("把已经拼好的那一侧放到背面，这条公式会轮换另外三块棱。做一遍就好。"),
     join(auf, ALG.edges), ctx.edges.filter((q) => ctx.has(q, YELLOW)));
 }

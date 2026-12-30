@@ -1,3 +1,4 @@
+import { t } from "../i18n/t";
 import { CubeState } from "../core/cube";
 import { invertMoves } from "../core/notation";
 import { scramble } from "../core/scramble";
@@ -45,14 +46,14 @@ export function Home() {
   const started = progress.learned.length > 0;
   return (
     <div class="title">
-      <h1>拧一下</h1>
-      <p>一颗能在网页里拧的魔方，和一套教会你复原它的教程。</p>
-      <nav class="menu" aria-label="开始菜单">
+      <h1>{t("拧一下")}</h1>
+      <p>{t("一颗能在网页里拧的魔方，和一套教会你复原它的教程。")}</p>
+      <nav class="menu" aria-label={t("开始菜单")}>
         <a class="button" href={`#/learn/${(next ?? ALL_LESSONS[0]).lesson.id}`}>
-          {started ? "继续学习" : "从零开始学"}{started && next && <span>{next.course.name}</span>}
+          {started ? t("继续学习") : t("从零开始学")}{started && next && <span>{t(next.course.name)}</span>}
         </a>
-        <a class="button quiet" href="#/play">自由练习<span>2 到 10 阶</span></a>
-        <a class="button quiet" href="#/algs/f2l">公式图鉴<span>前两层到高阶</span></a>
+        <a class="button quiet" href="#/play">{t("自由练习")}<span>{t("2 到 10 阶")}</span></a>
+        <a class="button quiet" href="#/algs/f2l">{t("公式图鉴")}<span>{t("前两层到高阶")}</span></a>
       </nav>
       {started && <ProgressCube />}
     </div>

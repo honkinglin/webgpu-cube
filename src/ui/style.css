@@ -106,7 +106,7 @@ main { height: 100%; --side: 25rem; }
 
 /* 签名元素：按键就是魔方贴纸，颜色跟着当前中心走 */
 .deck-bottom { grid-row: 3; }
-.keypad-wrap { display: grid; justify-items: center; gap: .5rem; }
+.keypad-wrap { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .5rem; }
 .keypad-wrap .row { justify-content: center; gap: .25rem 1.25rem; }
 .keypad { display: grid; grid-template-columns: repeat(6, minmax(0, 3.5rem)); gap: .3rem; padding: .45rem; background: var(--plastic); border-radius: .9rem; max-width: 100%; box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), var(--drop); }
 .sticker-key { aspect-ratio: 1.12; border-radius: .6rem; background: var(--sticker); color: var(--on-sticker); font-size: 1.25rem; font-weight: 600; box-shadow: inset 0 -.22rem 0 rgb(0 0 0 / .2), inset 0 .1rem 0 rgb(255 255 255 / .28); transition: transform .08s; }
@@ -271,7 +271,7 @@ main { height: 100%; --side: 25rem; }
 
 /* —— 窄屏：魔方固定在上面，内容在下面滚动 —— */
 @media (max-width: 860px) {
-  .app { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .app { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
   .site-head { position: relative; padding: .5rem .75rem; gap: .35rem; justify-content: space-between; }
   .brand { font-size: 1.3rem; gap: .4rem; }
   .brand svg { width: 1.6rem; height: 1.6rem; }
@@ -321,3 +321,16 @@ main { height: 100%; --side: 25rem; }
   .title .progress { text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (max-width: 480px) {
+  .brand { font-size: 0; gap: 0; }
+  .site-head { gap: .25rem; }
+}
+@media (max-width: 359px) {
+  .site-head { padding-inline: .5rem; }
+  .site-head nav.tray > a { padding: 0 .4rem; }
+  .site-head .tray { gap: 0; }
+  .deck { grid-template-columns: minmax(0, 1fr); }
+  .deck .tray { gap: 0; }
+  .deck .tray > button { min-width: 0; padding: 0 .5rem; }
+  .deck-top .tray > span { display: none; }
+}

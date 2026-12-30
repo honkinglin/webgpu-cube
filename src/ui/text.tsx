@@ -1,3 +1,4 @@
+import { t } from "../i18n/t";
 import { Fragment } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { describeToken, tokenize } from "../core/notation";
@@ -18,14 +19,14 @@ export function Tokens({ tokens, index, onPick }: { tokens: string[]; index: num
   }, [index, tokens]);
   return (
     <ol class="tokens" ref={list}>
-      {tokens.map((t, i) => {
+      {tokens.map((x, i) => {
         const cls = i < index ? "token done" : i === index ? "token now" : "token";
-        const label = `第 ${i + 1} 步 ${t}，${describeToken(t)}`;
+        const label = t("第 {n} 步 {token}，{text}", { n: i + 1, token: x, text: describeToken(x) });
         return (
           <li key={i}>
             {onPick
-              ? <button type="button" class={cls} aria-label={label} title={describeToken(t)} onClick={() => onPick(i)}>{t}</button>
-              : <span class={cls} title={describeToken(t)}>{t}</span>}
+              ? <button type="button" class={cls} aria-label={label} title={describeToken(x)} onClick={() => onPick(i)}>{x}</button>
+              : <span class={cls} title={describeToken(x)}>{x}</span>}
           </li>
         );
       })}
@@ -34,7 +35,7 @@ export function Tokens({ tokens, index, onPick }: { tokens: string[]; index: num
 }
 
 export const AlgText = ({ alg }: { alg: string }) => (
-  <span class="alg-text">{tokenize(alg).map((t, i) => <Fragment key={i}><span>{t}</span>{" "}</Fragment>)}</span>
+  <span class="alg-text">{tokenize(alg).map((x, i) => <Fragment key={i}><span>{x}</span>{" "}</Fragment>)}</span>
 );
 
 export function formatTime(ms: number) {

@@ -1,3 +1,4 @@
+import { t } from "../i18n/t";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { STICKER_HEX } from "../stage/palette";
 import type { Session } from "../stage/session";
@@ -22,17 +23,17 @@ function Confetti() {
     let raf = 0;
     const start = performance.now();
     const loop = () => {
-      const t = (performance.now() - start) / 1000;
+      const sec = (performance.now() - start) / 1000;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, w, h);
-      if (t > 3) return;
-      g.globalAlpha = Math.min(1, (3 - t) * 2);
+      if (sec > 3) return;
+      g.globalAlpha = Math.min(1, (3 - sec) * 2);
       for (const b of bits) {
-        const drag = (1 - Math.exp(-1.6 * t)) / 1.6;
+        const drag = (1 - Math.exp(-1.6 * sec)) / 1.6;
         g.save();
-        g.translate(b.x + b.vx * drag, b.y + b.vy * drag + h * 0.42 * t * t);
-        g.rotate(b.spin * t);
-        g.scale(1, Math.cos(b.tilt + t * 7));
+        g.translate(b.x + b.vx * drag, b.y + b.vy * drag + h * 0.42 * sec * sec);
+        g.rotate(b.spin * sec);
+        g.scale(1, Math.cos(b.tilt + sec * 7));
         g.fillStyle = b.color;
         g.beginPath();
         g.roundRect(-b.size / 2, -b.size / 2, b.size, b.size, b.size / 4);
@@ -59,23 +60,23 @@ export function Result({ session, onWin }: { session: Session; onWin: () => void
     was.current = done;
   }, [done]);
   if (!open) return null;
-  const badges = [`${session.order} 阶复原`, ...(session.assisted ? [] : ["没用演示"]), ...(session.newBest ? ["新的最佳成绩"] : [])];
+  const badges = [t("{n} 阶复原", { n: session.order }), ...(session.assisted ? [] : [t("没用演示")]), ...(session.newBest ? [t("新的最佳成绩")] : [])];
   return (
     <>
       <Confetti />
       <section class="result" role="status">
         <div class="result-head">
-          <h2>{session.assisted ? "复原了" : "漂亮，复原了"}</h2>
+          <h2>{session.assisted ? t("复原了") : t("漂亮，复原了")}</h2>
           <dl class="result-stats">
-            <div><dt>用时</dt><dd>{formatTime(session.elapsed)}</dd></div>
-            <div><dt>步数</dt><dd>{session.moveCount}</dd></div>
+            <div><dt>{t("用时")}</dt><dd>{formatTime(session.elapsed)}</dd></div>
+            <div><dt>{t("步数")}</dt><dd>{session.moveCount}</dd></div>
           </dl>
         </div>
         <ul class="badges">{badges.map((b) => <li key={b}>{b}</li>)}</ul>
-        {session.assisted && <p class="note">用过教练演示，这次不计入最佳成绩。</p>}
+        {session.assisted && <p class="note">{t("用过教练演示，这次不计入最佳成绩。")}</p>}
         <div class="row">
-          <button type="button" class="button" onClick={() => void session.scramble()}>再来一把</button>
-          <button type="button" class="button quiet" onClick={() => setOpen(false)}>关闭</button>
+          <button type="button" class="button" onClick={() => void session.scramble()}>{t("再来一把")}</button>
+          <button type="button" class="button quiet" onClick={() => setOpen(false)}>{t("关闭")}</button>
         </div>
       </section>
     </>

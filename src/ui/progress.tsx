@@ -1,3 +1,4 @@
+import { t } from "../i18n/t";
 import { ALL_LESSONS } from "../content/courses";
 import { STICKER_HEX } from "../stage/palette";
 import { sound } from "../stage/sound";
@@ -29,9 +30,9 @@ const CELLS = (() => {
     const cx = corners.reduce((a, p) => a + p[0], 0) / 4, cy = corners.reduce((a, p) => a + p[1], 0) / 4;
     out.push({ fill, points: corners.map(([x, y]) => `${(cx + (x - cx) * 0.86).toFixed(1)},${(cy + (y - cy) * 0.86).toFixed(1)}`).join(" ") });
   };
-  const t = (i: number) => i / 3;
+  const third = (i: number) => i / 3;
   for (const face of ["F", "R", "U"]) for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
-    const a = t(col), b = t(col + 1), c = t(row), d = t(row + 1);
+    const a = third(col), b = third(col + 1), c = third(row), d = third(row + 1);
     if (face === "F") add([flat(a, c, 1), flat(b, c, 1), flat(b, d, 1), flat(a, d, 1)], STICKER_HEX[4]);
     if (face === "R") add([flat(1, c, 1 - a), flat(1, c, 1 - b), flat(1, d, 1 - b), flat(1, d, 1 - a)], STICKER_HEX[0]);
     if (face === "U") add([flat(a, 1, 1 - c), flat(b, 1, 1 - c), flat(b, 1, 1 - d), flat(a, 1, 1 - d)], STICKER_HEX[2]);
@@ -55,8 +56,8 @@ export function ProgressCube() {
         })}
       </svg>
       <div>
-        <strong>{count} / {total} 张贴纸</strong>
-        <p>{count === 0 ? "每学会一课就贴上一张，把这颗魔方贴满。" : next ? <>下一张：<a href={`#/learn/${next.lesson.id}`}>{next.lesson.title}</a></> : "全部贴满，你已经是会拧魔方的人了。"}</p>
+        <strong>{t("{n} / {total} 张贴纸", { n: count, total })}</strong>
+        <p>{count === 0 ? t("每学会一课就贴上一张，把这颗魔方贴满。") : next ? <>{t("下一张：")}<a href={`#/learn/${next.lesson.id}`}>{t(next.lesson.title)}</a></> : t("全部贴满，你已经是会拧魔方的人了。")}</p>
       </div>
     </div>
   );

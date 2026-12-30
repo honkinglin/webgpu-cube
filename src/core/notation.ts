@@ -1,3 +1,4 @@
+import { msg, t } from "../i18n/t";
 import { type Axis, type Move, invertMove } from "./cube";
 
 /**
@@ -69,22 +70,31 @@ export function moveToToken(m: Move, n: number): string {
   return `${near + 1}${name}${s}`;
 }
 
-const NAMES: Record<string, string> = {
-  R: "右层", L: "左层", U: "顶层", D: "底层", F: "前层", B: "后层",
+const LAYER: Record<string, string> = {
+  R: msg("右层"), L: msg("左层"), U: msg("顶层"), D: msg("底层"), F: msg("前层"), B: msg("后层"),
+};
+const SIDE: Record<string, string> = {
+  R: msg("右"), L: msg("左"), U: msg("顶"), D: msg("底"), F: msg("前"), B: msg("后"),
+};
+const AROUND: Record<string, string> = { x: msg("右面"), y: msg("顶面"), z: msg("前面") };
+/** 依次是：不带后缀、带撇、半圈 */
+const MIDDLE: Record<string, string[]> = {
+  M: [msg("左右之间的中层，向下拨 90°"), msg("左右之间的中层，向上推 90°"), msg("左右之间的中层转半圈")],
+  E: [msg("上下之间的中层，跟底层同方向转 90°"), msg("上下之间的中层，跟底层反方向转 90°"), msg("上下之间的中层转半圈")],
+  S: [msg("前后之间的中层，跟前层同方向转 90°"), msg("前后之间的中层，跟前层反方向转 90°"), msg("前后之间的中层转半圈")],
 };
 /** 给新手看的白话解释 */
 export function describeToken(token: string): string {
   const m = TOKEN.exec(token);
   if (!m) return token;
   const [, digits, body, two, prime] = m;
-  const amount = two ? "转半圈" : prime ? "逆时针转 90°" : "顺时针转 90°";
-  if (ROTATION[body]) return `整个魔方绕${{ x: "右面", y: "顶面", z: "前面" }[body]}${amount}，各层不动`;
-  if (body === "M") return two ? "左右之间的中层转半圈" : `左右之间的中层，${prime ? "向上推" : "向下拨"} 90°`;
-  if (body === "E") return two ? "上下之间的中层转半圈" : `上下之间的中层，跟底层${prime ? "反" : "同"}方向转 90°`;
-  if (body === "S") return two ? "前后之间的中层转半圈" : `前后之间的中层，跟前层${prime ? "反" : "同"}方向转 90°`;
+  const amount = two ? t("转半圈") : prime ? t("逆时针转 90°") : t("顺时针转 90°");
+  if (ROTATION[body]) return t("整个魔方绕{face}{amount}，各层不动", { face: t(AROUND[body]), amount });
+  if (MIDDLE[body]) return t(MIDDLE[body][two ? 2 : prime ? 1 : 0]);
   const face = body[0].toUpperCase();
   const wide = body.length === 2 || body !== face;
-  if (wide) return `${NAMES[face][0]}侧外面 ${digits || 2} 层一起${amount}`;
-  if (digits && digits !== "1") return `从${NAMES[face][0]}侧数第 ${digits} 层，单独${amount}`;
-  return `${NAMES[face]}${amount}`;
+  const side = t(SIDE[face]);
+  if (wide) return t("{side}侧外面 {n} 层一起{amount}", { side, n: digits || 2, amount });
+  if (digits && digits !== "1") return t("从{side}侧数第 {n} 层，单独{amount}", { side, n: digits, amount });
+  return t("{layer}{amount}", { layer: t(LAYER[face]), amount });
 }

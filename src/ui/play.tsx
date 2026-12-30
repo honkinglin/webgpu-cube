@@ -1,3 +1,4 @@
+import { t } from "../i18n/t";
 import { useEffect, useReducer, useState } from "preact/hooks";
 import { COLOR_NAMES, type CubeState, type Vec3 } from "../core/cube";
 import { describeToken } from "../core/notation";
@@ -21,9 +22,9 @@ function Timer({ session }: { session: Session }) {
   const best = session.best[session.order];
   return (
     <div class="timer">
-      <output class="timer-value" aria-label="用时">{formatTime(session.time)}</output>
+      <output class="timer-value" aria-label={t("用时")}>{formatTime(session.time)}</output>
       <p class="timer-meta">
-        {session.moveCount} 步{best ? `，${session.order} 阶最佳 ${formatTime(best)}` : ""}
+        {best ? t("{n} 步，{order} 阶最佳 {time}", { n: session.moveCount, order: session.order, time: formatTime(best) }) : t("{n} 步", { n: session.moveCount })}
       </p>
     </div>
   );
@@ -57,22 +58,22 @@ export function Keypad({ session }: { session: Turnable }) {
   return (
     <div class="keypad-wrap">
       <div class="row">
-      {session.rotations !== false && <div class="depths tray" role="group" aria-label="整体转动">
-        <span>整体转</span>
-        {["x", "x'", "y", "y'", "z", "z'"].map((t) => (
-          <button type="button" key={t} class={t === session.expected ? "wanted" : undefined} disabled={session.busy} title={describeToken(t)} aria-label={`${t}，${describeToken(t)}`} onClick={() => session.input(t)}>{t}</button>
+      {session.rotations !== false && <div class="depths tray" role="group" aria-label={t("整体转动")}>
+        <span>{t("整体转")}</span>
+        {["x", "x'", "y", "y'", "z", "z'"].map((r) => (
+          <button type="button" key={r} class={r === session.expected ? "wanted" : undefined} disabled={session.busy} title={describeToken(r)} aria-label={`${r}, ${describeToken(r)}`} onClick={() => session.input(r)}>{r}</button>
         ))}
       </div>}
       {depths > 1 && (
-        <div class="depths tray" role="group" aria-label="转第几层">
-          <span>转第几层</span>
+        <div class="depths tray" role="group" aria-label={t("转第几层")}>
+          <span>{t("转第几层")}</span>
           {Array.from({ length: depths }, (_, i) => i + 1).map((d) => (
             <button type="button" key={d} aria-pressed={d === layer} onClick={() => setDepth(d)}>{d}</button>
           ))}
         </div>
       )}
       </div>
-      <div class="keypad" role="group" aria-label="转动按键">
+      <div class="keypad" role="group" aria-label={t("转动按键")}>
         {["", "'"].map((prime) => FACES.map(({ key, face }) => {
           const token = `${layer > 1 ? layer : ""}${key}${prime}`;
           const c = colorOf(face);
@@ -81,7 +82,7 @@ export function Keypad({ session }: { session: Turnable }) {
               type="button" key={token} class={token === session.expected ? "sticker-key wanted" : "sticker-key"} disabled={session.busy}
               style={{ "--sticker": c === null ? "#fff" : STICKER_HEX[c], "--on-sticker": c !== null && [0, 4, 5].includes(c) ? "#fff" : "#16181d" }}
               title={describeToken(token)}
-              aria-label={`${token}，${describeToken(token)}${c === null ? "" : `，${COLOR_NAMES[c]}色中心`}`}
+              aria-label={`${token}, ${describeToken(token)}${c === null ? "" : `, ${t("{color}色中心", { color: t(COLOR_NAMES[c]) })}`}`}
               onClick={() => session.input(token)}
             >{key}{prime}</button>
           );
@@ -96,17 +97,17 @@ function Coach({ session }: { session: Session }) {
   if (!session.canCoach)
     return (
       <section class="panel-block">
-        <h2>{session.order} 阶怎么复原？</h2>
-        <p>教练目前会教二阶和三阶。更高阶用降阶法：拼中心，配棱，再当成三阶来拧。</p>
-        <a class="button" href={session.order === 4 ? "#/learn/4x4/centers" : session.order === 5 ? "#/learn/5x5/centers" : "#/learn/nxn/method"}>看{session.order > 5 ? "高阶" : ` ${session.order} 阶`}教程</a>
+        <h2>{t("{n} 阶怎么复原？", { n: session.order })}</h2>
+        <p>{t("教练目前会教二阶和三阶。更高阶用降阶法：拼中心，配棱，再当成三阶来拧。")}</p>
+        <a class="button" href={session.order === 4 ? "#/learn/4x4/centers" : session.order === 5 ? "#/learn/5x5/centers" : "#/learn/nxn/method"}>{session.order > 5 ? t("看高阶教程") : t("看 {n} 阶教程", { n: session.order })}</a>
       </section>
     );
   if (!session.coaching)
     return (
       <section class="panel-block">
-        <h2>不知道下一步？</h2>
-        <p>教练会看懂你现在的魔方，每次只告诉你一小步，用的都是教程里教过的方法。</p>
-        <button type="button" class="button" disabled={session.busy} onClick={() => session.setCoaching(true)}>教我复原</button>
+        <h2>{t("不知道下一步？")}</h2>
+        <p>{t("教练会看懂你现在的魔方，每次只告诉你一小步，用的都是教程里教过的方法。")}</p>
+        <button type="button" class="button" disabled={session.busy} onClick={() => session.setCoaching(true)}>{t("教我复原")}</button>
       </section>
     );
   const hint = session.hint;
@@ -116,33 +117,33 @@ function Coach({ session }: { session: Session }) {
       <ol class="stages">
         {stages.map((s, i) => (
           <li key={s.id} class={i < current ? "done" : i === current ? "now" : ""} aria-current={i === current ? "step" : undefined}>
-            <a href={`#/learn/${s.lesson}`}>{s.name}</a>
+            <a href={`#/learn/${s.lesson}`}>{t(s.name)}</a>
           </li>
         ))}
       </ol>
-      {!hint ? <p>正在打乱……</p> : hint.done ? (
+      {!hint ? <p>{t("正在打乱……")}</p> : hint.done ? (
         <>
-          <h2>已经复原了</h2>
-          <p>打乱一次，再跟着走一遍，会越来越熟。</p>
+          <h2>{t("已经复原了")}</h2>
+          <p>{t("打乱一次，再跟着走一遍，会越来越熟。")}</p>
         </>
       ) : (
         <>
-          <h2>{hint.title}</h2>
-          <p>{hint.why}{session.focusHidden && " 这一块现在在背面，拖动空白处转过去就能看到它在闪。"}</p>
+          <h2>{hint.title()}</h2>
+          <p>{hint.why()}{session.focusHidden && ` ${t("这一块现在在背面，拖动空白处转过去就能看到它在闪。")}`}</p>
           <Tokens tokens={hint.tokens} index={session.cursor} />
-          <p class="now-text">现在做 <b>{hint.tokens[session.cursor]}</b>：{describeToken(hint.tokens[session.cursor])}</p>
+          <p class="now-text"><b>{hint.tokens[session.cursor]}</b> {describeToken(hint.tokens[session.cursor])}</p>
           <div class="row">
             {session.autoplay
-              ? <button type="button" class="button" onClick={() => session.stopDemo()}>停下</button>
+              ? <button type="button" class="button" onClick={() => session.stopDemo()}>{t("停下")}</button>
               : <>
-                  <button type="button" class="button" onClick={() => void session.demonstrate()}>演示这一步</button>
-                  <button type="button" class="button quiet" onClick={() => void session.demonstrate(true)}>一直演示到复原</button>
+                  <button type="button" class="button" onClick={() => void session.demonstrate()}>{t("演示这一步")}</button>
+                  <button type="button" class="button quiet" onClick={() => void session.demonstrate(true)}>{t("一直演示到复原")}</button>
                 </>}
-            <a class="link" href={`#/learn/${stages[hint.stage].lesson}`}>看这一课</a>
+            <a class="link" href={`#/learn/${stages[hint.stage].lesson}`}>{t("看这一课")}</a>
           </div>
         </>
       )}
-      <button type="button" class="link" onClick={() => session.setCoaching(false)}>关闭教练</button>
+      <button type="button" class="link" onClick={() => session.setCoaching(false)}>{t("关闭教练")}</button>
     </section>
   );
 }
@@ -152,20 +153,20 @@ export function PlayDeck({ session }: { session: Session }) {
   return (
     <>
       <div class="deck-top">
-        <div class="orders tray" role="group" aria-label="魔方阶数">
+        <div class="orders tray" role="group" aria-label={t("魔方阶数")}>
           {ORDERS.map((n) => (
-            <button type="button" key={n} aria-pressed={n === session.order} aria-label={`${n} 阶`} disabled={session.busy}
+            <button type="button" key={n} aria-pressed={n === session.order} aria-label={t("{n} 阶", { n })} disabled={session.busy}
               onClick={() => session.setOrder(n)}>{n}</button>
           ))}
-          <span>阶</span>
+          <span>{t("阶")}</span>
         </div>
         <Timer session={session} />
-        <button type="button" class="button small narrow-only" disabled={session.busy} onClick={() => void session.scramble()}>{session.busy ? "正在打乱" : "打乱"}</button>
+        <button type="button" class="button small narrow-only" disabled={session.busy} onClick={() => void session.scramble()}>{session.busy ? t("正在打乱") : t("打乱")}</button>
       </div>
       <div class="deck-bottom">
         {session.hint && !session.hint.done && (
           <div class="deck-hint narrow-only">
-            <strong>{session.hint.title}</strong>
+            <strong>{session.hint.title()}</strong>
             <Tokens tokens={session.hint.tokens} index={session.cursor} />
           </div>
         )}
@@ -200,22 +201,22 @@ export function PlayPanel({ session }: { session: Session }) {
       {!session.coaching && <ProgressCube />}
       <section class="panel-block">
         <div class="row">
-          <button type="button" class="button" disabled={session.busy} onClick={() => void session.scramble()}>{session.busy ? "正在打乱" : "打乱"}</button>
-          <button type="button" class="button quiet" disabled={!session.history.length || session.busy} onClick={() => session.undo()}>撤销</button>
-          <button type="button" class="button quiet" disabled={!session.redoStack.length || session.busy} onClick={() => session.redo()}>重做</button>
-          <button type="button" class="button quiet" disabled={session.busy || (session.solved && !session.history.length)} onClick={() => session.reset()}>重置</button>
+          <button type="button" class="button" disabled={session.busy} onClick={() => void session.scramble()}>{session.busy ? t("正在打乱") : t("打乱")}</button>
+          <button type="button" class="button quiet" disabled={!session.history.length || session.busy} onClick={() => session.undo()}>{t("撤销")}</button>
+          <button type="button" class="button quiet" disabled={!session.redoStack.length || session.busy} onClick={() => session.redo()}>{t("重做")}</button>
+          <button type="button" class="button quiet" disabled={session.busy || (session.solved && !session.history.length)} onClick={() => session.reset()}>{t("重置")}</button>
         </div>
-        <p class="note">{session.timer === "ready" ? "准备好了，转第一下就开始计时。" : "打乱后，从你转的第一下开始计时。"}</p>
+        <p class="note">{session.timer === "ready" ? t("准备好了，转第一下就开始计时。") : t("打乱后，从你转的第一下开始计时。")}</p>
       </section>
       <Coach session={session} />
       <section class="panel-block">
-        <h2>怎么操作</h2>
+        <h2>{t("怎么操作")}</h2>
         <dl class="keys">
-          <dt>拖动魔方</dt><dd>转动碰到的那一层</dd>
-          <dt>拖动空白处</dt><dd>换个角度看，双击空白处回正</dd>
-          <dt>键盘 R L U D F B</dt><dd>转对应的外层，按住 Shift 反向</dd>
-          <dt>键盘 X Y Z</dt><dd>整个魔方换个朝向</dd>
-          {session.order === 3 && <><dt>键盘 M E S</dt><dd>转中间层</dd></>}
+          <dt>{t("拖动魔方")}</dt><dd>{t("转动碰到的那一层")}</dd>
+          <dt>{t("拖动空白处")}</dt><dd>{t("换个角度看，双击空白处回正")}</dd>
+          <dt>{t("键盘 R L U D F B")}</dt><dd>{t("转对应的外层，按住 Shift 反向")}</dd>
+          <dt>{t("键盘 X Y Z")}</dt><dd>{t("整个魔方换个朝向")}</dd>
+          {session.order === 3 && <><dt>{t("键盘 M E S")}</dt><dd>{t("转中间层")}</dd></>}
         </dl>
       </section>
     </div>

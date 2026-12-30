@@ -5,13 +5,15 @@
  * 转动就是把一层小块绕轴做 90° 整数旋转，因此永远不会有浮点误差累积。
  */
 
+import { msg } from "../i18n/t";
+
 export type Vec3 = [number, number, number];
 export type Axis = 0 | 1 | 2;
 
 /** 面编号 = 轴 * 2 + (负方向 ? 1 : 0)。颜色也用同一套编号：颜色 i 就是复原状态下 i 面的颜色。 */
 export const R = 0, L = 1, U = 2, D = 3, F = 4, B = 5;
 export const FACE_NAMES = ["R", "L", "U", "D", "F", "B"] as const;
-export const COLOR_NAMES = ["红", "橙", "白", "黄", "绿", "蓝"] as const;
+export const COLOR_NAMES = [msg("红"), msg("橙"), msg("白"), msg("黄"), msg("绿"), msg("蓝")];
 export const WHITE = U, YELLOW = D;
 
 export interface Move {

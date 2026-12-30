@@ -1,6 +1,7 @@
 import { COLOR_NAMES, CubeState, WHITE, invertMove, isRotation, pieceKind, type Move, type Vec3 } from "../core/cube";
 import { follow, nextHint, remaining, stageOf } from "../core/coach";
 import { invertMoves, parseAlg, parseToken, tokenize } from "../core/notation";
+import { msg, t } from "../i18n/t";
 import { demoStart } from "../content/demo";
 import { GUIDES, type GuideStep, type Option } from "../content/guides";
 import { learnHold, practiceState, randomTap, randomTokens, tapMatches, type TapTarget } from "../content/practice";
@@ -10,10 +11,12 @@ import type { Stage } from "./stage";
 import { Store, readLocal, writeLocal } from "./store";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const KIND = ["", "中心块", "棱块", "角块"];
-const KIND_HINT = ["", "在一面的正中间，只有一种颜色", "夹在两个面中间，有两种颜色", "在顶点上，有三种颜色"];
-const LAYERS = [["左层", "中间那层", "右层"], ["底层", "中间那层", "顶层"], ["后层", "中间那层", "前层"]];
-const layerName = (m: Move) => (isRotation(m, 3) ? "整个魔方" : LAYERS[m.axis][m.from]);
+const KIND = ["", msg("中心块"), msg("棱块"), msg("角块")];
+const IS = ["", msg("这是中心块。"), msg("这是棱块。"), msg("这是角块。")];
+const WHERE = ["", msg("中心块在一面的正中间，只有一种颜色。"), msg("棱块夹在两个面中间，有两种颜色。"), msg("角块在顶点上，有三种颜色。")];
+const MID = msg("中间那层");
+const LAYERS = [[msg("左层"), MID, msg("右层")], [msg("底层"), MID, msg("顶层")], [msg("后层"), MID, msg("前层")]];
+const layerName = (m: Move) => t(isRotation(m, 3) ? msg("整个魔方") : LAYERS[m.axis][m.from]);
 
 /** 傻瓜式课程：一屏一步，学习者亲手转，转错退回 */
 export class Guide extends Store {
@@ -27,14 +30,15 @@ export class Guide extends Store {
   cursor = 0;
   /** 这一屏的任务完成了，可以往下走 */
   done = false;
-  message: { good: boolean; text: string } | null = null;
+  /** 文字用函数保存，切换语言后能立即更新 */
+  message: { good: boolean; text: () => string } | null = null;
   /** 选择题选中的那一项 */
   picked = -1;
   round = 0;
   tap: TapTarget | null = null;
   /** 练习里是否正在显示提示 */
   hinting = false;
-  hintText = "";
+  hintText: (() => string) | null = null;
   /** 三轮练习都亲手做完 */
   passed = false;
 
@@ -119,7 +123,7 @@ export class Guide extends Store {
     this.cursor = 0;
     this.tap = null;
     this.hinting = false;
-    this.hintText = "";
+    this.hintText = null;
     if (!s) {
       this.done = true;
       this.load(learnHold());
@@ -155,7 +159,7 @@ export class Guide extends Store {
     this.cursor = 0;
     this.tap = null;
     this.hinting = false;
-    this.hintText = "";
+    this.hintText = null;
     if (g.type === "tap") {
       this.load(learnHold().applyAll(scramble(3)));
       this.tap = randomTap(this.state, g.kind);
@@ -259,7 +263,7 @@ export class Guide extends Store {
   }
 
   private onFreeMove(move: Move, stage: number) {
-    if (!isRotation(move, 3) && move.from === 1) return void this.bounce(move, "这一课用不到中间那层，请从边上的层开始拖。");
+    if (!isRotation(move, 3) && move.from === 1) return void this.bounce(move, () => t("这一课用不到中间那层，请从边上的层开始拖。"));
     if (stageOf(this.state, stage === 0) > stage) {
       this.succeed("");
       return this.refresh();
@@ -279,20 +283,23 @@ export class Guide extends Store {
     this.refresh();
   }
 
-  private explain(want: Move, got: Move): string {
+  private explain(want: Move, got: Move): () => string {
+    const key = this.tokens[this.cursor];
     const same = want.axis === got.axis && want.from === got.from && want.to === got.to;
-    const target = layerName(want);
-    if (!same) return isRotation(want, 3)
-      ? `这一步要把整个魔方转过来，刚才只转了${layerName(got)}。请点下面的 ${this.tokens[this.cursor]} 键。`
-      : `刚才转的是${layerName(got)}，这一步要转${target}。`;
-    return Math.abs(got.turns % 4) === 2 ? `转多了，${target}只要转一下。` : `${target}没错，方向反了。`;
+    return () => {
+      const layer = layerName(want);
+      if (!same) return isRotation(want, 3)
+        ? t("这一步要把整个魔方转过来，刚才只转了{got}。请点下面的 {key} 键。", { got: layerName(got), key })
+        : t("刚才转的是{got}，这一步要转{layer}。", { got: layerName(got), layer });
+      return Math.abs(got.turns % 4) === 2 ? t("转多了，{layer}只要转一下。", { layer }) : t("{layer}没错，方向反了。", { layer });
+    };
   }
 
   /** 转错了：说清楚错在哪，再退回去 */
-  private async bounce(move: Move, text: string) {
+  private async bounce(move: Move, text: () => string) {
     const run = this.run;
     this.locked = true;
-    this.message = { good: false, text: `${text}已经帮你退回来了。` };
+    this.message = { good: false, text: () => t("{why}已经帮你退回来了。", { why: text() }) };
     sound.wrong();
     this.refresh();
     await wait(280);
@@ -309,7 +316,8 @@ export class Guide extends Store {
     sound.right();
     const s = this.step;
     if (s?.kind === "practice" && this.round === s.rounds.length - 1) this.passed = true;
-    this.message = { good: true, text: text || (this.passed ? "三轮都完成了。" : `第 ${this.round + 1} 轮完成。`) };
+    const { passed, round } = this;
+    this.message = { good: true, text: () => text ? t(text) : passed ? t("三轮都完成了。") : t("第 {n} 轮完成。", { n: round + 1 }) };
   }
 
   nextRound() {
@@ -337,17 +345,18 @@ export class Guide extends Store {
     if (tapMatches(this.state, q, this.tap)) this.succeed(this.step?.kind === "tap" ? this.step.done : "");
     else {
       sound.wrong();
+      const tap = this.tap;
       this.message = {
         good: false,
-        text: kind !== this.tap.kind
-          ? `这是${KIND[kind]}。${KIND[this.tap.kind]}${KIND_HINT[this.tap.kind]}。`
-          : `这是${KIND[kind]}，但上面没有${COLOR_NAMES[this.tap.color!]}色。`,
+        text: () => kind !== tap.kind
+          ? t("{is}{where}", { is: t(IS[kind]), where: t(WHERE[tap.kind]) })
+          : t("这是{kind}，但上面没有{color}色。", { kind: t(KIND[kind]), color: t(COLOR_NAMES[tap.color!]) }),
       };
     }
     this.refresh();
   }
   get tapText() {
-    return this.tap ? `点一个${this.tap.color === undefined ? "" : `带${COLOR_NAMES[this.tap.color]}色的`}${KIND[this.tap.kind]}。` : "";
+    return this.tap?.color === undefined ? "" : t("点一个带{color}色的{kind}。", { color: t(COLOR_NAMES[this.tap.color]), kind: t(KIND[this.tap.kind]) });
   }
 
   async choose(i: number) {
@@ -357,7 +366,7 @@ export class Guide extends Store {
     const option: Option = s.options[i];
     const good = i === s.answer;
     this.picked = i;
-    this.message = { good, text: option.why };
+    this.message = { good, text: () => t(option.why) };
     good ? sound.right() : sound.wrong();
     if (good) this.done = true;
     this.locked = true;

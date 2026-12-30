@@ -1,3 +1,4 @@
+import { msg, t } from "../i18n/t";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { GUIDES } from "../content/guides";
 import { Guide } from "../stage/guide";
@@ -13,6 +14,7 @@ import { Attract, Home } from "./home";
 import { PlayDeck, PlayPanel } from "./play";
 import { PlayerDeck } from "./player";
 import { Result } from "./result";
+import { i18n } from "../i18n";
 import { theme } from "./theme";
 
 const stage = new Stage();
@@ -27,21 +29,29 @@ function readRoute(): { view: View; rest: string } {
   return { view: view === "learn" || view === "algs" || view === "play" ? view : "home", rest: rest.join("/") };
 }
 
-const NAV: [View, string, string][] = [["play", "练习", "#/play"], ["learn", "教程", "#/learn/basics/pieces"], ["algs", "公式", "#/algs/f2l"]];
+const NAV: [View, string, string][] = [["play", msg("练习"), "#/play"], ["learn", msg("教程"), "#/learn/basics/pieces"], ["algs", msg("公式"), "#/algs/f2l"]];
+
+// 语言按钮始终用目标语言书写，这样看不懂当前语言的人也能找到
+const LANG_ZH = "\u4e2d";
+const LANG_SWITCH = { zh: "Switch to English", en: "\u5207\u6362\u5230\u4e2d\u6587" };
 
 function Tools() {
+  useStore(i18n);
   useStore(theme);
   useStore(sound);
   const dark = theme.current === "dark";
   return (
     <div class="head-tools tray">
-      <button type="button" aria-label="音效" aria-pressed={sound.on} title={sound.on ? "关闭音效" : "打开音效"} onClick={() => sound.toggle()}>
+      <button type="button" class="lang" lang={i18n.lang === "zh" ? "en" : "zh-CN"} title={LANG_SWITCH[i18n.lang]} aria-label={LANG_SWITCH[i18n.lang]} onClick={() => void i18n.toggle()}>
+        {i18n.lang === "zh" ? "EN" : LANG_ZH}
+      </button>
+      <button type="button" aria-label={t("音效")} aria-pressed={sound.on} title={sound.on ? t("关闭音效") : t("打开音效")} onClick={() => sound.toggle()}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
           {sound.on ? <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
         </svg>
       </button>
-      <button type="button" aria-label="夜间模式" aria-pressed={dark} title={dark ? "切换到白天" : "切换到夜间"} onClick={() => theme.toggle()}>
+      <button type="button" aria-label={t("夜间模式")} aria-pressed={dark} title={dark ? t("切换到白天") : t("切换到夜间")} onClick={() => theme.toggle()}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           {dark
             ? <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></>
@@ -60,6 +70,7 @@ export function App() {
   const lastLesson = useRef("basics/pieces");
   useStore(session);
   useStore(theme);
+  useStore(i18n);
   const playing = route.view === "play";
   const home = route.view === "home";
   // 有傻瓜式版本的课默认走跟转，网址加 /text 看图文版
@@ -87,6 +98,7 @@ export function App() {
     return () => owner.detach();
   }, [home, playing, guided]);
   useEffect(() => stage.showLabels(!home && (!playing || session.coaching)), [home, playing, session.coaching]);
+  useEffect(() => stage.localize(), [i18n.lang]);
   useEffect(() => stage.setScene(theme.current), [theme.current]);
   useEffect(() => {
     // 宽屏滚动的是右栏，窄屏滚动的是整个主区域
@@ -97,7 +109,7 @@ export function App() {
   return (
     <div class={`app view-${route.view}${guided ? " guided" : ""}`}>
       <header class="site-head">
-        <a class="brand" href="#/" aria-label="拧一下，首页">
+        <a class="brand" href="#/" aria-label={t("拧一下，首页")}>
           <svg viewBox="0 0 40 40" aria-hidden="true">
             <rect x="2" y="21" width="36" height="17" rx="4" fill="#16181d" />
             <rect x="5" y="24" width="14" height="11" rx="2.5" fill="#0a9f4c" /><rect x="21" y="24" width="14" height="11" rx="2.5" fill="#0a9f4c" />
@@ -106,25 +118,25 @@ export function App() {
               <rect x="5" y="6" width="14" height="11" rx="2.5" fill="#ffd60a" /><rect x="21" y="6" width="14" height="11" rx="2.5" fill="#fff" />
             </g>
           </svg>
-          拧一下
+          {t("拧一下")}
         </a>
-        <nav class="tray" aria-label="主导航">
+        <nav class="tray" aria-label={t("主导航")}>
           {NAV.map(([view, name, href]) => (
-            <a key={view} href={view === "learn" ? `#/learn/${lastLesson.current}` : href} aria-current={route.view === view ? "page" : undefined}>{name}</a>
+            <a key={view} href={view === "learn" ? `#/learn/${lastLesson.current}` : href} aria-current={route.view === view ? "page" : undefined}>{t(name)}</a>
           ))}
         </nav>
         <Tools />
       </header>
       <main>
-        <section class="deck" aria-label="魔方">
+        <section class="deck" aria-label={t("魔方")}>
           <div class="stage-host" ref={host}>
-            {error && <p class="stage-error" role="alert">{error}</p>}
-            {backend && !home && <span class="backend" title="当前使用的图形接口">{backend}</span>}
+            {error && <p class="stage-error" role="alert">{t(error)}</p>}
+            {backend && !home && <span class="backend" title={t("当前使用的图形接口")}>{backend}</span>}
           </div>
           {playing && <Result session={session} onWin={() => stage.celebrate()} />}
           {home ? <Home /> : playing ? <PlayDeck session={session} /> : guided ? <GuideDeck guide={guide} /> : <PlayerDeck player={player} />}
         </section>
-        {!home && <aside class="panel" aria-label={NAV.find(([v]) => v === route.view)![1]}>
+        {!home && <aside class="panel" aria-label={t(NAV.find(([v]) => v === route.view)![1])}>
           {playing && <PlayPanel session={session} />}
           {guided && <GuidePanel id={lessonId} guide={guide} />}
           {route.view === "learn" && !guided && <LearnPanel id={lessonId} player={player} />}

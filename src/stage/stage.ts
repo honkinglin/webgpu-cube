@@ -1,6 +1,7 @@
 import {
   CubeState, faceNormal, type Axis, type Cubie, type Move, type Vec3,
 } from "../core/cube";
+import { msg, t } from "../i18n/t";
 import { MASKS, type MaskName } from "../core/masks";
 import { createRenderer } from "../render";
 import { cross, dot, lookAt, multiply, normalize, perspective, rotateAxis, sub, type Mat4 } from "../render/math";
@@ -10,6 +11,7 @@ import { SCENES, buildGround, buildPalette, hexToRgb, type SceneName } from "./p
 const FOV = (32 * Math.PI) / 180;
 const HOME_YAW = 0.62, HOME_PITCH = 0.52;
 const EPS = 1e-6;
+const LABELS = [msg("右 R"), msg("左 L"), msg("上 U"), msg("下 D"), msg("前 F"), msg("后 B")];
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 
 interface Job {
@@ -82,19 +84,19 @@ export class Stage {
     this.element.className = "stage";
     this.canvas.tabIndex = 0;
     this.canvas.setAttribute("role", "img");
-    this.canvas.setAttribute("aria-label", "三维魔方。拖拽魔方转动一层，拖拽空白处旋转视角，方向键也能旋转视角");
     this.arrowEl.setAttribute("class", "turn-arrow");
     this.arrowEl.setAttribute("aria-hidden", "true");
     this.element.append(this.canvas, this.arrowEl);
-    for (const [i, name] of ["右 R", "左 L", "上 U", "下 D", "前 F", "后 B"].entries()) {
+    for (const [i, name] of LABELS.entries()) {
       const span = document.createElement("span");
       span.className = "face-label";
       span.setAttribute("aria-hidden", "true");
-      span.textContent = name;
+      span.textContent = t(name);
       span.dataset.face = String(i);
       this.labels.push(span);
       this.element.append(span);
     }
+    this.localize();
     this.observer.observe(this.element);
     this.canvas.addEventListener("pointerdown", this.onDown);
     this.canvas.addEventListener("pointermove", this.onMovePointer);
@@ -106,14 +108,20 @@ export class Stage {
     void this.start();
   }
 
+  /** 切换语言后更新画面上的文字 */
+  localize() {
+    this.canvas.setAttribute("aria-label", t("三维魔方。拖拽魔方转动一层，拖拽空白处旋转视角，方向键也能旋转视角"));
+    this.labels.forEach((el, i) => { el.textContent = t(LABELS[i]); });
+  }
+
   private async start(retried = false) {
     const lost = () => {
-      if (retried) this.onError?.("显卡连接中断了，刷新页面可以恢复。");
+      if (retried) this.onError?.(msg("显卡连接中断了，刷新页面可以恢复。"));
       else void this.start(true);
     };
     this.renderer = await createRenderer(this.canvas, lost);
     if (!this.renderer) {
-      this.onError?.("这个浏览器既不支持 WebGPU 也不支持 WebGL2，看不到 3D 魔方。请换用新版 Chrome、Edge、Safari 或 Firefox。");
+      this.onError?.(msg("这个浏览器既不支持 WebGPU 也不支持 WebGL2，看不到 3D 魔方。请换用新版 Chrome、Edge、Safari 或 Firefox。"));
       return;
     }
     this.size = "";
