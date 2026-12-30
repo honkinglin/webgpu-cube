@@ -4,7 +4,7 @@ English | [简体中文](README.md)
 
 A 3D cube you can turn in your browser, plus lessons that teach you to solve it from zero. Rendered with raw WebGPU, no 3D engine.
 
-Play it at <https://honkinglin.github.io/webgpu-cube/>
+Play it at <https://webgpu-cube.vercel.app>
 
 ## What's inside
 
