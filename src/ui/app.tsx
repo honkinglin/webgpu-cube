@@ -1,0 +1,121 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Player } from "../stage/player";
+import { Session } from "../stage/session";
+import { Stage } from "../stage/stage";
+import { sound } from "../stage/sound";
+import { useStore } from "../stage/store";
+import { AlgsPanel } from "./algs";
+import { LearnPanel } from "./learn";
+import { PlayDeck, PlayPanel } from "./play";
+import { PlayerDeck } from "./player";
+import { Result } from "./result";
+import { theme } from "./theme";
+
+const stage = new Stage();
+const session = new Session();
+const player = new Player();
+
+type View = "play" | "learn" | "algs";
+function readRoute(): { view: View; rest: string } {
+  const [, view, ...rest] = location.hash.split("/");
+  return { view: view === "learn" || view === "algs" ? view : "play", rest: rest.join("/") };
+}
+
+const NAV: [View, string, string][] = [["play", "练习", "#/play"], ["learn", "教程", "#/learn/basics/pieces"], ["algs", "公式", "#/algs/f2l"]];
+
+function Tools() {
+  useStore(theme);
+  useStore(sound);
+  const dark = theme.current === "dark";
+  return (
+    <div class="head-tools">
+      <button type="button" class="icon-button" aria-label="音效" aria-pressed={sound.on} title={sound.on ? "关闭音效" : "打开音效"} onClick={() => sound.toggle()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+          {sound.on ? <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
+        </svg>
+      </button>
+      <button type="button" class="icon-button" aria-label="夜间模式" aria-pressed={dark} title={dark ? "切换到白天" : "切换到夜间"} onClick={() => theme.toggle()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          {dark
+            ? <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></>
+            : <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />}
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+export function App() {
+  const [route, setRoute] = useState(readRoute);
+  const [backend, setBackend] = useState("");
+  const [error, setError] = useState("");
+  const host = useRef<HTMLDivElement>(null);
+  const lastLesson = useRef("basics/pieces");
+  useStore(session);
+  const playing = route.view === "play";
+
+  useEffect(() => {
+    const onHash = () => setRoute(readRoute());
+    addEventListener("hashchange", onHash);
+    return () => removeEventListener("hashchange", onHash);
+  }, []);
+  useLayoutEffect(() => {
+    stage.onReady = setBackend;
+    stage.onError = setError;
+    stage.onSnap = () => sound.turn();
+    host.current!.append(stage.element);
+  }, []);
+  // 练习和演示共用一个舞台，切换页面时交接（要早于子组件的 useEffect）
+  useLayoutEffect(() => {
+    const owner = playing ? session : player;
+    owner.attach(stage);
+    stage.resetView();
+    return () => owner.detach();
+  }, [playing]);
+  useEffect(() => stage.showLabels(!playing || session.coaching), [playing, session.coaching]);
+  useEffect(() => {
+    // 宽屏滚动的是右栏，窄屏滚动的是整个主区域
+    for (const el of document.querySelectorAll("main, .panel")) el.scrollTo(0, 0);
+    if (route.view === "learn" && route.rest) lastLesson.current = route.rest;
+  }, [route]);
+
+  return (
+    <div class={`app view-${route.view}`}>
+      <header class="site-head">
+        <a class="brand" href="#/play" aria-label="拧一下，首页">
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <rect x="2" y="21" width="36" height="17" rx="4" fill="#1a171c" />
+            <rect x="5" y="24" width="14" height="11" rx="2.5" fill="#0a9f4c" /><rect x="21" y="24" width="14" height="11" rx="2.5" fill="#0a9f4c" />
+            <g transform="rotate(-14 20 12)">
+              <rect x="2" y="3" width="36" height="17" rx="4" fill="#1a171c" />
+              <rect x="5" y="6" width="14" height="11" rx="2.5" fill="#ffd60a" /><rect x="21" y="6" width="14" height="11" rx="2.5" fill="#fff" />
+            </g>
+          </svg>
+          拧一下
+        </a>
+        <nav aria-label="主导航">
+          {NAV.map(([view, name, href]) => (
+            <a key={view} href={view === "learn" ? `#/learn/${lastLesson.current}` : href} aria-current={route.view === view ? "page" : undefined}>{name}</a>
+          ))}
+        </nav>
+        <Tools />
+      </header>
+      <main>
+        <section class="deck" aria-label="魔方">
+          <div class="stage-host" ref={host}>
+            {error && <p class="stage-error" role="alert">{error}</p>}
+            {backend && <span class="backend" title="当前使用的图形接口">{backend}</span>}
+          </div>
+          {playing && <Result session={session} />}
+          {playing ? <PlayDeck session={session} /> : <PlayerDeck player={player} />}
+        </section>
+        <aside class="panel" aria-label={NAV.find(([v]) => v === route.view)![1]}>
+          {playing && <PlayPanel session={session} />}
+          {route.view === "learn" && <LearnPanel id={route.rest} player={player} />}
+          {route.view === "algs" && <AlgsPanel id={route.rest} player={player} />}
+        </aside>
+      </main>
+    </div>
+  );
+}

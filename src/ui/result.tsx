@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { STICKER_HEX } from "../stage/palette";
+import type { Session } from "../stage/session";
+import { sound } from "../stage/sound";
+import { useStore } from "../stage/store";
+import { formatTime } from "./text";
+
+/** 贴纸形状的彩纸，落完自动停 */
+function Confetti() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current!, g = canvas.getContext("2d");
+    if (!g || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const dpr = Math.min(devicePixelRatio, 2), w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    const bits = Array.from({ length: 90 }, (_, i) => ({
+      x: w / 2, y: h * 0.55,
+      vx: (Math.random() - 0.5) * w * 1.3, vy: -h * (0.7 + Math.random() * 0.9),
+      size: 9 + Math.random() * 9, spin: (Math.random() - 0.5) * 12, tilt: Math.random() * 6, color: STICKER_HEX[i % 6],
+    }));
+    let raf = 0;
+    const start = performance.now();
+    const loop = () => {
+      const t = (performance.now() - start) / 1000;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      if (t > 3) return;
+      g.globalAlpha = Math.min(1, (3 - t) * 2);
+      for (const b of bits) {
+        const drag = (1 - Math.exp(-1.6 * t)) / 1.6;
+        g.save();
+        g.translate(b.x + b.vx * drag, b.y + b.vy * drag + h * 0.42 * t * t);
+        g.rotate(b.spin * t);
+        g.scale(1, Math.cos(b.tilt + t * 7));
+        g.fillStyle = b.color;
+        g.beginPath();
+        g.roundRect(-b.size / 2, -b.size / 2, b.size, b.size, b.size / 4);
+        g.fill();
+        g.restore();
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    loop();
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas class="confetti" ref={ref} aria-hidden="true" />;
+}
+
+export function Result({ session }: { session: Session }) {
+  useStore(session);
+  const done = session.timer === "done";
+  const [open, setOpen] = useState(false);
+  // 只在“刚刚复原”的一刻弹出，切换页面回来不会重复
+  const was = useRef(done);
+  useEffect(() => {
+    if (done && !was.current) { setOpen(true); sound.win(); }
+    if (!done) setOpen(false);
+    was.current = done;
+  }, [done]);
+  if (!open) return null;
+  const badges = [`${session.order} 阶复原`, ...(session.assisted ? [] : ["没用演示"]), ...(session.newBest ? ["新的最佳成绩"] : [])];
+  return (
+    <>
+      <Confetti />
+      <section class="result" role="status">
+        <div class="result-head">
+          <h2>{session.assisted ? "复原了" : "漂亮，复原了"}</h2>
+          <dl class="result-stats">
+            <div><dt>用时</dt><dd>{formatTime(session.elapsed)}</dd></div>
+            <div><dt>步数</dt><dd>{session.moveCount}</dd></div>
+          </dl>
+        </div>
+        <ul class="badges">{badges.map((b) => <li key={b}>{b}</li>)}</ul>
+        {session.assisted && <p class="note">用过教练演示，这次不计入最佳成绩。</p>}
+        <div class="row">
+          <button type="button" class="button" onClick={() => void session.scramble()}>再来一把</button>
+          <button type="button" class="button quiet" onClick={() => setOpen(false)}>关闭</button>
+        </div>
+      </section>
+    </>
+  );
+}

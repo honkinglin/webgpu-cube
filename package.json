@@ -1,0 +1,32 @@
+{
+  "name": "webgpu-cube",
+  "version": "0.1.0",
+  "description": "拧一下：用 WebGPU 渲染的在线魔方，带分阶教程、公式库和手把手教练",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "rubiks-cube",
+    "webgpu",
+    "wgsl",
+    "tutorial",
+    "cfop",
+    "speedcubing"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/rubik": "^6.0.1",
+    "@fontsource/zcool-qingke-huangyou": "^6.0.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.74",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}
