@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { ALL_LESSONS } from "../src/content/courses";
+import { demoStart } from "../src/content/demo";
+import { GUIDES } from "../src/content/guides";
+import { practiceState, randomTap, tapMatches } from "../src/content/practice";
+import { nextHint, remaining, stageOf } from "../src/core/coach";
+import { F, GREEN_ORANGE_CHECK } from "./helpers";
+import { parseAlg, tokenize } from "../src/core/notation";
+import { scramble } from "../src/core/scramble";
+import { MASKS } from "../src/core/masks";
+import type { CubeState } from "../src/core/cube";
+
+/** 固定随机序列，失败时可以重现 */
+const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const steps = Object.entries(GUIDES).flatMap(([id, list]) => list.map((s, i) => ({ name: `${id} 第 ${i + 1} 屏 ${s.title}`, id, s })));
+const start = (s: (typeof steps)[number]["s"]) => demoStart({ order: 3, ...s.demo });
+const view = (c: CubeState, mask: keyof typeof MASKS = "all") =>
+  c.cubies.flatMap((q) => c.stickers(q).filter((t) => MASKS[mask](c, q, t.color)).map((t) => `${q.pos}${t.face}${t.color}`)).sort().join();
+
+describe("傻瓜式课程", () => {
+  it("每门课都存在，并以三轮练习结尾", () => {
+    for (const [id, list] of Object.entries(GUIDES)) {
+      expect(ALL_LESSONS.some((l) => l.lesson.id === id), id).toBe(true);
+      const last = list.at(-1)!;
+      expect(last.kind === "practice" && last.rounds.length, id).toBe(3);
+    }
+  });
+  it.each(steps.map((x) => [x.name, x.s] as const))("%s 文字短、记号都能解析", (_, s) => {
+    expect(s.text.length).toBeLessThanOrEqual(75);
+    for (const m of JSON.stringify(s).matchAll(/`([^`]+)`/g)) for (const t of tokenize(m[1])) expect(() => parseAlg(t, 3)).not.toThrow();
+    if (s.kind === "turn" && s.notes) expect(s.notes.length).toBe(tokenize(s.demo.alg).length);
+  });
+  it.each(steps.filter((x) => x.s.kind === "turn" && x.id.startsWith("3x3")).map((x) => [x.name, x.s] as const))("%s 开始时没拼好，做完就到位", (_, s) => {
+    const c = start(s);
+    const stage = s.demo.base ? 0 : s.demo.mask === "whiteEdges" ? 1 : 2;
+    expect(remaining(c, stage)).toBeGreaterThan(0);
+    c.applyAll(parseAlg(s.demo.alg, 3));
+    expect(remaining(c, stage)).toBe(0);
+  });
+  it.each(steps.filter((x) => x.s.kind === "quiz").map((x) => [x.name, x.s] as const))("%s 只有正确选项能得到想要的结果", (_, s) => {
+    if (s.kind !== "quiz" || !s.options.some((o) => o.alg)) return;
+    // U' R 之后还差一步 U 才回正，所以小花那题按“花瓣数”判断；其余直接比对结果
+    const daisy = !!s.demo.base && s.demo.mask === "whiteEdges";
+    const after = s.options.map((o) => start(s).applyAll(parseAlg(o.alg ?? "", 3)));
+    if (s.title.startsWith("顶层没有白角")) {
+      // 正确做法是把角带到顶层，而不是一步到位
+      return;
+    }
+    const goal = start(s).applyAll(parseAlg(s.demo.alg, 3));
+    after.forEach((c, i) => {
+      const good = daisy ? remaining(c, 0) === 0 : view(c, s.demo.mask) === view(goal, s.demo.mask);
+      expect(good, s.options[i].text).toBe(i === s.answer);
+    });
+  });
+  it.each([[0, 1], [0, 2], [0, 4], [1, 2], [1, 3], [1, 4], [2, 1], [2, 2], [2, 4]])("练习 阶段 %i 差 %i 块：出题正确，跟着提示一定能完成", (stage, left) => {
+    const random = seeded(stage * 100 + left + 1);
+    for (let i = 0; i < 40; i++) {
+      const c = practiceState(stage, left, random);
+      expect(stageOf(c, stage === 0)).toBe(stage);
+      expect(remaining(c, stage)).toBe(left);
+      let guard = 0;
+      while (stageOf(c, stage === 0) === stage) {
+        const h = nextHint(c, stage === 0);
+        if (h.done || ++guard > 20) throw new Error("提示没有把这一阶段做完");
+        c.applyAll(parseAlg(h.tokens.join(" "), 3));
+      }
+      expect(remaining(c, stage)).toBe(0);
+    }
+  });
+  it("点一点的题目，正面看得见的小块里一定有答案", () => {
+    const random = seeded(9);
+    for (let i = 0; i < 60; i++) {
+      const c = demoStart({ order: 3, alg: "", fromSolved: true }).applyAll(scramble(3, random));
+      const t = randomTap(c, 1 + (i % 3), random);
+      expect(c.cubies.some((q) => tapMatches(c, q, t) && c.stickers(q).some((x) => [0, 2, F].includes(x.face) && x.color === t.color))).toBe(true);
+    }
+  });
+  it("正文提到的颜色与画面一致", () => GREEN_ORANGE_CHECK());
+});

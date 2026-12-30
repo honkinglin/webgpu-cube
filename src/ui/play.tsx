@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from "preact/hooks";
-import { COLOR_NAMES, type Vec3 } from "../core/cube";
+import { COLOR_NAMES, type CubeState, type Vec3 } from "../core/cube";
 import { describeToken } from "../core/notation";
 import { stagesFor } from "../core/coach";
 import { ORDERS, type Session } from "../stage/session";
@@ -34,7 +34,14 @@ const FACES = [
   { key: "D", face: 3 }, { key: "F", face: 4 }, { key: "B", face: 5 },
 ];
 
-function Keypad({ session }: { session: Session }) {
+/** 能用贴纸按键来转的对象：练习和跟转课程共用 */
+export interface Turnable { order: number; state: CubeState; busy: boolean; input(token: string): void;
+  /** 接下来该按的键，会高亮 */
+  expected?: string;
+  /** 用不到整体转动时可以不显示 */
+  rotations?: boolean }
+
+export function Keypad({ session }: { session: Turnable }) {
   const [depth, setDepth] = useState(1);
   const n = session.order;
   const depths = Math.floor(n / 2);
@@ -50,12 +57,12 @@ function Keypad({ session }: { session: Session }) {
   return (
     <div class="keypad-wrap">
       <div class="row">
-      <div class="depths tray" role="group" aria-label="整体转动">
+      {session.rotations !== false && <div class="depths tray" role="group" aria-label="整体转动">
         <span>整体转</span>
         {["x", "x'", "y", "y'", "z", "z'"].map((t) => (
-          <button type="button" key={t} disabled={session.busy} title={describeToken(t)} aria-label={`${t}，${describeToken(t)}`} onClick={() => session.input(t)}>{t}</button>
+          <button type="button" key={t} class={t === session.expected ? "wanted" : undefined} disabled={session.busy} title={describeToken(t)} aria-label={`${t}，${describeToken(t)}`} onClick={() => session.input(t)}>{t}</button>
         ))}
-      </div>
+      </div>}
       {depths > 1 && (
         <div class="depths tray" role="group" aria-label="转第几层">
           <span>转第几层</span>
@@ -71,7 +78,7 @@ function Keypad({ session }: { session: Session }) {
           const c = colorOf(face);
           return (
             <button
-              type="button" key={token} class="sticker-key" disabled={session.busy}
+              type="button" key={token} class={token === session.expected ? "sticker-key wanted" : "sticker-key"} disabled={session.busy}
               style={{ "--sticker": c === null ? "#fff" : STICKER_HEX[c], "--on-sticker": c !== null && [0, 4, 5].includes(c) ? "#fff" : "#16181d" }}
               title={describeToken(token)}
               aria-label={`${token}，${describeToken(token)}${c === null ? "" : `，${COLOR_NAMES[c]}色中心`}`}

@@ -41,12 +41,16 @@ export class Stage {
   onMove: ((move: Move, byUser: boolean) => void) | null = null;
   /** 一层转到位时触发，用于音效；被打断而直接生效的不算 */
   onSnap: (() => void) | null = null;
+  /** 点了一下某个小块（没有拖动） */
+  onTap: ((home: Vec3) => void) | null = null;
   onError: ((message: string) => void) | null = null;
   onReady: ((backend: Renderer["backend"]) => void) | null = null;
 
   readonly canvas = document.createElement("canvas");
   readonly element = document.createElement("div");
   private labels: HTMLSpanElement[] = [];
+  private arrowEl = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  private arrowMove: Move | null = null;
   private renderer: Renderer | null = null;
   private palette = buildPalette("dark");
   private clear = hexToRgb(SCENES.dark.fog);
@@ -79,7 +83,9 @@ export class Stage {
     this.canvas.tabIndex = 0;
     this.canvas.setAttribute("role", "img");
     this.canvas.setAttribute("aria-label", "三维魔方。拖拽魔方转动一层，拖拽空白处旋转视角，方向键也能旋转视角");
-    this.element.append(this.canvas);
+    this.arrowEl.setAttribute("class", "turn-arrow");
+    this.arrowEl.setAttribute("aria-hidden", "true");
+    this.element.append(this.canvas, this.arrowEl);
     for (const [i, name] of ["右 R", "左 L", "上 U", "下 D", "前 F", "后 B"].entries()) {
       const span = document.createElement("span");
       span.className = "face-label";
@@ -157,6 +163,12 @@ export class Stage {
     this.invalidate();
   }
 
+  /** 在魔方表面画箭头，标出下一步怎么转 */
+  setArrow(move: Move | null) {
+    this.arrowMove = move;
+    this.invalidate();
+  }
+
   get busy() { return this.queue.length > 0 || !!this.drag?.twist; }
 
   /** 排队转动。完成后 resolve(true)，被打断则 resolve(false) */
@@ -225,6 +237,7 @@ export class Stage {
     };
     this.renderer.draw(frame);
     this.placeLabels();
+    this.placeArrow();
     if (again || (pulsing && !this.reduced.matches)) this.invalidate();
   };
 
@@ -350,6 +363,52 @@ export class Stage {
     });
   }
 
+  /** 箭头贴着要转的那一层，绕过看得见的侧面，方向与手指拖动的方向一致 */
+  private placeArrow() {
+    const m = this.arrowMove;
+    if (!m || this.active || this.queue.length) {
+      if (this.arrowEl.firstChild) this.arrowEl.replaceChildren();
+      return;
+    }
+    const n = this.state.n;
+    const u = (m.axis + 1) % 3, v = (m.axis + 2) % 3;
+    const visible = [0, 1, 2, 3].filter((i) => (i % 2 ? this.eye[v] : this.eye[u]) * (i < 2 ? 1 : -1) > 1.1);
+    if (!visible.length) return this.arrowEl.replaceChildren();
+    // 两个可见侧面总是相邻的；跨过 270°→360° 时把起点放在 270°
+    const first = visible.length === 2 && visible[1] - visible[0] === 3 ? 3 : visible[0];
+    const a0 = first * 90 - 36, a1 = (first + visible.length - 1) * 90 + 36;
+    const half = Math.abs(m.turns % 4) === 2;
+    const parts: string[] = [];
+    for (let layer = m.from; layer <= m.to; layer++) {
+      const along = (2 * layer - (n - 1)) / n;
+      const at = (deg: number): [number, number] => {
+        const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180);
+        const k = 1.03 / Math.max(Math.abs(c), Math.abs(s));
+        const p: Vec3 = [0, 0, 0];
+        p[m.axis] = along; p[u] = c * k; p[v] = s * k;
+        return this.project(p);
+      };
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= 40; i++) pts.push(at(a0 + ((a1 - a0) * i) / 40));
+      if (m.turns < 0) pts.reverse();
+      const [ex, ey] = pts[40], [bx, by] = pts[35];
+      const len = Math.hypot(ex - bx, ey - by) || 1;
+      const dx = (ex - bx) / len, dy = (ey - by) / len;
+      const c0 = this.project([0, 0, 0]), c1 = this.project([this.basis.right[0], this.basis.right[1], this.basis.right[2]]);
+      const w = Math.max(5, (Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) / n) * 0.3);
+      const head = (back: number) => {
+        const x = ex - dx * back, y = ey - dy * back;
+        return `M${(x + dx * w * 1.7).toFixed(1)} ${(y + dy * w * 1.7).toFixed(1)}L${(x - dy * w * 1.5).toFixed(1)} ${(y + dx * w * 1.5).toFixed(1)}L${(x + dy * w * 1.5).toFixed(1)} ${(y - dx * w * 1.5).toFixed(1)}Z`;
+      };
+      const line = "M" + pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("L");
+      const heads = head(0) + (half ? head(w * 2.4) : "");
+      parts.push(
+        `<path d="${line}" class="edge" stroke-width="${(w + 5).toFixed(1)}"/><path d="${heads}" class="edge" stroke-width="5"/>` +
+        `<path d="${line}" class="body" stroke-width="${w.toFixed(1)}"/><path d="${heads}" class="head"/>`);
+    }
+    this.arrowEl.innerHTML = parts.join("");
+  }
+
   private resized = false;
   private size = "";
   private resize() {
@@ -449,7 +508,15 @@ export class Stage {
   }
 
   private onUp = (e: PointerEvent) => {
-    if (this.drag?.id === e.pointerId) this.release();
+    const g = this.drag;
+    if (g?.id !== e.pointerId) return;
+    const still = Math.hypot(e.offsetX - g.x, e.offsetY - g.y) < 7;
+    this.release();
+    if (still && e.type === "pointerup" && this.onTap) {
+      const hit = this.pick(e.offsetX, e.offsetY);
+      const q = hit && this.state.cubies.find((c) => c.pos.every((p, i) => p === hit.cell[i]));
+      if (q) this.onTap(q.home);
+    }
   };
 
   private release() {

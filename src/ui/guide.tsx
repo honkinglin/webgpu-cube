@@ -1,0 +1,165 @@
+import { useEffect } from "preact/hooks";
+import { ALL_LESSONS, COURSES } from "../content/courses";
+import { describeToken } from "../core/notation";
+import type { Guide } from "../stage/guide";
+import { useStore } from "../stage/store";
+import { Keypad } from "./play";
+import { progress } from "./progress";
+import { Rich, Tokens } from "./text";
+
+/** 魔方下方：要转的公式和按键 */
+export function GuideDeck({ guide }: { guide: Guide }) {
+  useStore(guide);
+  const s = guide.step;
+  if (!s) return null;
+  const secret = s.kind === "practice" && !guide.hinting && s.rounds[guide.round].type === "solve";
+  const tokens = secret || s.kind === "quiz" ? [] : guide.tokens;
+  const token = tokens[guide.cursor];
+  return (
+    <div class="deck-bottom guide-deck">
+      {tokens.length > 0 && (
+        <div class="guide-tokens">
+          <Tokens tokens={tokens} index={guide.cursor} />
+          {s.kind !== "show" && token && !guide.done && <p class="now-text"><b>{token}</b> {(s.kind === "turn" && s.notes?.[guide.cursor]) || describeToken(token)}</p>}
+        </div>
+      )}
+      {guide.turning && <Keypad session={guide} />}
+    </div>
+  );
+}
+
+const doneLabel = (id: string) => ALL_LESSONS.findIndex((l) => l.lesson.id === id);
+
+function Catalog({ id }: { id: string }) {
+  useStore(progress);
+  return (
+    <details class="catalog">
+      <summary>全部课程</summary>
+      {COURSES.map((c) => (
+        <section key={c.id}>
+          <h3>{c.name}</h3>
+          <ol class="lesson-nav">
+            {c.lessons.map((l, i) => (
+              <li key={l.id}>
+                <a href={`#/learn/${l.id}`} class={progress.has(l.id) ? "learned" : ""} aria-current={l.id === id ? "step" : undefined}>
+                  <span class="num">{i + 1}</span><span>{l.title}</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </details>
+  );
+}
+
+function Finish({ guide }: { guide: Guide }) {
+  const next = ALL_LESSONS[doneLabel(guide.id) + 1];
+  const learned = progress.has(guide.id);
+  return (
+    <>
+      <h1>{learned ? "这一课学会了" : "还差最后的练习"}</h1>
+      <p>{learned ? "进度魔方上多了一张贴纸。隔一天再来练一次，会记得更牢。" : "亲手做完三轮练习，这一课才算过关。"}</p>
+      <div class="guide-nav">
+        {learned && next && <a class="button" href={`#/learn/${next.lesson.id}`}>下一课：{next.lesson.title}</a>}
+        {!learned && <button type="button" class="button" onClick={() => guide.go(guide.steps.length - 1)}>去练习</button>}
+        <button type="button" class="button quiet" onClick={() => guide.go(0)}>从头再看一遍</button>
+      </div>
+    </>
+  );
+}
+
+export function GuidePanel({ id, guide }: { id: string; guide: Guide }) {
+  useStore(guide);
+  useStore(progress);
+  const at = doneLabel(id);
+  const { course, lesson } = ALL_LESSONS[at];
+  const no = course.lessons.indexOf(lesson) + 1;
+
+  useEffect(() => guide.open(id, progress.has(id)), [id]);
+  useEffect(() => { if (guide.passed) progress.mark(guide.id, true); }, [guide.passed]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.metaKey || e.ctrlKey || e.repeat || e.key.length !== 1) return;
+      const k = e.key.toLowerCase(), prime = e.shiftKey ? "'" : "";
+      if ("rludfb".includes(k)) guide.input(k.toUpperCase() + prime);
+      else if ("xyz".includes(k)) guide.input(k + prime);
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [guide]);
+
+  if (guide.id !== id) return null;
+  const s = guide.step;
+  const total = guide.steps.length;
+  const practice = s?.kind === "practice" ? s : null;
+  const round = practice?.rounds[guide.round];
+  const moreRounds = !!practice && guide.round < practice.rounds.length - 1;
+  const canHint = !guide.done && !guide.hinting && (round ? round.type !== "tap" : s?.kind === "turn" && s.arrows === false);
+
+  return (
+    <div class="panel-body guide">
+      <header class="guide-head">
+        <p class="note">{course.name}第 {no} 课：{lesson.title}</p>
+        <div class="pips" role="progressbar" aria-label="本课进度" aria-valuemin={0} aria-valuemax={total} aria-valuenow={guide.at}>
+          {guide.steps.map((_, i) => <span key={i} class={i < guide.at ? "past" : i === guide.at ? "here" : ""} />)}
+        </div>
+      </header>
+      <div class="guide-body" key={`${id}-${guide.at}-${guide.round}`}>
+        {!s ? <Finish guide={guide} /> : (
+          <>
+            <h1 class="guide-title"><Rich>{s.title}</Rich></h1>
+            {s.text && <p><Rich>{s.text}</Rich></p>}
+            {practice && round && (
+              <>
+                <ol class="rounds">
+                  {practice.rounds.map((_, i) => <li key={i} class={i < guide.round || (i === guide.round && guide.done) ? "past" : i === guide.round ? "here" : ""}>第 {i + 1} 轮</li>)}
+                </ol>
+                <p>{round.type === "tap" ? guide.tapText
+                  : round.type === "tokens" ? "按顺序转出魔方下面这几步。"
+                  : round.type === "repeat" ? `不看箭头，连做 ${round.times} 遍右手公式。`
+                  : guide.done ? "拼好了。"
+                  : `${guide.round === 0 ? "先跟着箭头做。" : "这次自己来，卡住了就看提示。"}还差 ${guide.left} 块。`}</p>
+                {guide.hinting && guide.hintText && !guide.done && <p class="tip">{guide.hintText}</p>}
+              </>
+            )}
+            {s.kind === "quiz" && (
+              <div class="options">
+                {s.options.map((o, i) => (
+                  <button type="button" key={i} disabled={guide.busy || guide.done} onClick={() => void guide.choose(i)}
+                    class={i !== guide.picked ? "option" : i === s.answer ? "option good" : "option bad"}><Rich>{o.text}</Rich></button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      {s && (
+        <>
+          <div class="guide-message" aria-live="polite">
+            {guide.message && <p class={guide.message.good ? "good" : "bad"}><Rich>{guide.message.text}</Rich></p>}
+          </div>
+          {!guide.done && (guide.turning || canHint) && (
+            <div class="row">
+              {canHint && <button type="button" class="button small quiet" disabled={guide.busy} onClick={() => guide.askHint()}>给我提示</button>}
+              {!canHint && <button type="button" class="button small quiet" disabled={guide.busy} onClick={() => guide.help()}>帮我转这一步</button>}
+              <button type="button" class="link" onClick={() => guide.restart()}>重来</button>
+            </div>
+          )}
+          <div class="guide-nav">
+            {guide.done && moreRounds
+              ? <button type="button" class="button" onClick={() => guide.nextRound()}>下一轮</button>
+              : guide.done
+                ? <button type="button" class="button" onClick={() => guide.go(guide.at + 1)}>{practice ? "完成这一课" : "下一步"}</button>
+                : <button type="button" class="button quiet" onClick={() => guide.go(guide.at + 1)}>跳过</button>}
+            {guide.at > 0 && <button type="button" class="button quiet" onClick={() => guide.go(guide.at - 1)}>上一步</button>}
+          </div>
+        </>
+      )}
+      <footer class="guide-foot">
+        <Catalog id={id} />
+        <a class="link" href={`#/learn/${id}/text`}>看图文版</a>
+      </footer>
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import { ALL_LESSONS, COURSES, type Block, type Lesson } from "../content/course
 import { F2L, OLL, PLL } from "../content/algs";
 import type { Player } from "../stage/player";
 import { useStore } from "../stage/store";
+import { GUIDES } from "../content/guides";
 import { AlgRow } from "./algs";
 import { ProgressCube, progress } from "./progress";
 import { AlgText, Rich } from "./text";
@@ -83,6 +84,7 @@ export function LearnPanel({ id, player }: { id: string; player: Player }) {
       </ol>
       <article class="lesson">
         <h1>{lesson.title}</h1>
+        {lesson.id in GUIDES && <a class="button" href={`#/learn/${lesson.id}`}>一步一步跟着学</a>}
         <p class="goal"><b>目标：</b><Rich>{lesson.goal}</Rich></p>
         {lesson.blocks.map((b, i) => <BlockView key={`${lesson.id}-${i}`} block={b} lesson={lesson} player={player} />)}
         <footer class="row">

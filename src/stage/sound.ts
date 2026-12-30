@@ -55,6 +55,10 @@ class Sound extends Store {
     this.tone(170 + Math.random() * 30, 0, 0.05, 0.16, "sine");
   }
 
+  /** 答对、做对 */
+  right() { this.tone(740, 0, 0.12, 0.1); }
+  wrong() { this.tone(200, 0, 0.14, 0.12, "sine"); this.tone(160, 0.09, 0.16, 0.12, "sine"); }
+
   /** 贴上一张贴纸 */
   sticker() { this.tone(660, 0, 0.09, 0.12); this.tone(990, 0.08, 0.16, 0.12); }
 

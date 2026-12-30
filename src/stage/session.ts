@@ -1,6 +1,6 @@
 import { CubeState, F, R, U, invertMove, isRotation, type Cubie, type Move } from "../core/cube";
-import { nextHint, stagesFor, type Hint } from "../core/coach";
-import { moveToToken, parseAlg, parseToken } from "../core/notation";
+import { follow, nextHint, stagesFor, type Hint } from "../core/coach";
+import { parseAlg, parseToken } from "../core/notation";
 import { scramble } from "../core/scramble";
 import type { Stage } from "./stage";
 import { Store, readLocal, writeLocal } from "./store";
@@ -10,7 +10,6 @@ export type TimerState = "idle" | "ready" | "running" | "done";
 type ActiveHint = Extract<Hint, { done: false }>;
 interface Saved { cubies: Cubie[]; history: Move[]; assisted: boolean }
 
-const mod4 = (t: number) => ((t % 4) + 4) % 4;
 export const ORDERS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 /** 练习模式：当前魔方、撤销重做、计时、成绩和教练进度 */
@@ -229,15 +228,10 @@ export class Session extends Store {
     if (!this.coaching) return;
     const hint = this.hint;
     if (!hint || hint.done) return this.refreshHint();
-    const want = parseToken(hint.tokens[this.cursor], this.order);
-    if (want.axis !== move.axis || want.from !== move.from || want.to !== move.to) return this.refreshHint();
-    const rest = mod4(want.turns - move.turns);
-    if (rest) {
-      // 例如 U2 只转了一半：把这一格改成剩下的部分
-      const tokens = [...hint.tokens];
-      tokens[this.cursor] = moveToToken({ ...want, turns: rest }, this.order);
-      this.hint = { ...hint, tokens };
-    } else if (++this.cursor >= hint.tokens.length) this.refreshHint();
+    const next = follow(hint.tokens, this.cursor, move, this.order);
+    if (!next || next.cursor >= hint.tokens.length) return this.refreshHint();
+    this.cursor = next.cursor;
+    this.hint = { ...hint, tokens: next.tokens };
   }
 
   /** 由教练代做当前这一小步剩下的动作 */

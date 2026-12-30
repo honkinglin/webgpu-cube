@@ -1,8 +1,8 @@
 import {
   B, COLOR_NAMES, CubeState, D, F, L, R, U, WHITE, YELLOW,
-  isRotation, pieceKind, rotateFace, type Cubie, type Vec3,
+  isRotation, pieceKind, rotateFace, type Cubie, type Move, type Vec3,
 } from "./cube";
-import { parseAlg, tokenize } from "./notation";
+import { moveToToken, parseAlg, parseToken, tokenize } from "./notation";
 
 /**
  * 教练：看懂当前这颗魔方，按教程里的层先法给出“下一步”。
@@ -186,13 +186,13 @@ function repeatAlg(ctx: Ctx, alg: string, goal: (c: Ctx) => boolean, limit = 4) 
 const DAISY_MOVES = [R, L, U, F, B].flatMap((face) =>
   [1, 2, 3].map((k) => ({ face, k, token: TURN("RLUDFB"[face], k) })));
 
-function daisyStep(ctx: Ctx): { tokens: string[]; target: Cubie } {
+function daisyStep(ctx: Ctx, full: boolean): { tokens: string[]; target: Cubie } {
   const whites = ctx.edges.filter((q) => isWhiteEdge(ctx, q));
   const others = whites.map((q) => ctx.s.stickers(q).find((t) => t.color !== WHITE)!.color);
   const start = whites.map((q, i) => ctx.faceOfColor(q, WHITE) * 6 + ctx.faceOfColor(q, others[i]));
   const done = (id: number, i: number) => {
     const w = Math.floor(id / 6), o = id % 6;
-    return w === U || (w === D && ctx.colors[o] === others[i]);
+    return w === U || (!full && w === D && ctx.colors[o] === others[i]);
   };
   const count = (st: number[]) => st.filter(done).length;
   const want = count(start) + 1;
@@ -284,7 +284,38 @@ function middleStep(ctx: Ctx) {
   throw new Error("找不到中层棱块");
 }
 
-export function nextHint(s: CubeState): Hint {
+/** 当前做到第几个阶段；全部复原时返回阶段总数 */
+export function stageOf(s: CubeState, fullFlower = false): number {
+  const h = nextHint(s, fullFlower);
+  return h.done ? stagesFor(s.n).length : h.stage;
+}
+
+/** 前三个阶段里还差几块没放好。小花要求四瓣都朝上 */
+export function remaining(s: CubeState, stage: number): number {
+  const { ctx } = orient(s);
+  const pieces = (stage < 2 ? ctx.edges : ctx.corners).filter((q) => ctx.has(q, WHITE));
+  return pieces.filter((q) => !(stage === 0 ? petal(ctx, q) : ctx.solved(q))).length;
+}
+
+/**
+ * 学习者转了一步之后，公式推进到哪里。转错返回 null。
+ * U2 只转了一半时，把这一格换成剩下的部分。
+ */
+export function follow(tokens: string[], cursor: number, move: Move, n: number): { tokens: string[]; cursor: number } | null {
+  const want = parseToken(tokens[cursor], n);
+  if (want.axis !== move.axis || want.from !== move.from || want.to !== move.to) return null;
+  const rest = (((want.turns - move.turns) % 4) + 4) % 4;
+  if (!rest) return { tokens, cursor: cursor + 1 };
+  const next = [...tokens];
+  next[cursor] = moveToToken({ ...want, turns: rest }, n);
+  return { tokens: next, cursor };
+}
+
+/**
+ * fullFlower：小花必须四瓣都朝上。平时如果白棱已经直接落在底面的正确位置就不再折腾它，
+ * 但在专门学小花的课里，学习者看到的花要是完整的。
+ */
+export function nextHint(s: CubeState, fullFlower = false): Hint {
   if (s.isSolved()) return { done: true };
   const stages = stagesFor(s.n);
   if (!stages.length) throw new Error(`教练暂不支持 ${s.n} 阶`);
@@ -301,9 +332,10 @@ export function nextHint(s: CubeState): Hint {
       : "二阶没有中心块，我们选一个白色角块当基准，把它的白色转到底面。", pre);
   }
 
-  if (s.n === 3 && !cross(ctx)) {
-    if (!flower(ctx)) {
-      const { tokens, target } = daisyStep(ctx);
+  const wantFlower = s.n === 3 && fullFlower && remaining(s, 0) > 0;
+  if (wantFlower || (s.n === 3 && !cross(ctx))) {
+    if (wantFlower || !flower(ctx)) {
+      const { tokens, target } = daisyStep(ctx, fullFlower);
       return hint("daisy", `把${nameOf(ctx, target)}棱块送到顶面`,
         "让白色贴纸朝上，挨着黄色中心。四块白棱都到位，就像一朵黄心白瓣的小花。", tokens.join(" "), [target]);
     }

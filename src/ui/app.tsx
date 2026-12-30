@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { GUIDES } from "../content/guides";
+import { Guide } from "../stage/guide";
 import { Player } from "../stage/player";
 import { Session } from "../stage/session";
 import { Stage } from "../stage/stage";
@@ -6,6 +8,7 @@ import { sound } from "../stage/sound";
 import { useStore } from "../stage/store";
 import { AlgsPanel } from "./algs";
 import { LearnPanel } from "./learn";
+import { GuideDeck, GuidePanel } from "./guide";
 import { Attract, Home } from "./home";
 import { PlayDeck, PlayPanel } from "./play";
 import { PlayerDeck } from "./player";
@@ -15,6 +18,7 @@ import { theme } from "./theme";
 const stage = new Stage();
 const session = new Session();
 const player = new Player();
+const guide = new Guide();
 const attract = new Attract();
 
 type View = "home" | "play" | "learn" | "algs";
@@ -58,6 +62,10 @@ export function App() {
   useStore(theme);
   const playing = route.view === "play";
   const home = route.view === "home";
+  // 有傻瓜式版本的课默认走跟转，网址加 /text 看图文版
+  const textOnly = route.rest.endsWith("/text");
+  const lessonId = textOnly ? route.rest.slice(0, -5) : route.rest;
+  const guided = route.view === "learn" && !textOnly && lessonId in GUIDES;
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute());
@@ -73,11 +81,11 @@ export function App() {
   }, []);
   // 练习和演示共用一个舞台，切换页面时交接（要早于子组件的 useEffect）
   useLayoutEffect(() => {
-    const owner = home ? attract : playing ? session : player;
+    const owner = home ? attract : playing ? session : guided ? guide : player;
     owner.attach(stage);
     stage.resetView();
     return () => owner.detach();
-  }, [home, playing]);
+  }, [home, playing, guided]);
   useEffect(() => stage.showLabels(!home && (!playing || session.coaching)), [home, playing, session.coaching]);
   useEffect(() => stage.setScene(theme.current), [theme.current]);
   useEffect(() => {
@@ -87,7 +95,7 @@ export function App() {
   }, [route]);
 
   return (
-    <div class={`app view-${route.view}`}>
+    <div class={`app view-${route.view}${guided ? " guided" : ""}`}>
       <header class="site-head">
         <a class="brand" href="#/" aria-label="拧一下，首页">
           <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -114,11 +122,12 @@ export function App() {
             {backend && !home && <span class="backend" title="当前使用的图形接口">{backend}</span>}
           </div>
           {playing && <Result session={session} onWin={() => stage.celebrate()} />}
-          {home ? <Home /> : playing ? <PlayDeck session={session} /> : <PlayerDeck player={player} />}
+          {home ? <Home /> : playing ? <PlayDeck session={session} /> : guided ? <GuideDeck guide={guide} /> : <PlayerDeck player={player} />}
         </section>
         {!home && <aside class="panel" aria-label={NAV.find(([v]) => v === route.view)![1]}>
           {playing && <PlayPanel session={session} />}
-          {route.view === "learn" && <LearnPanel id={route.rest} player={player} />}
+          {guided && <GuidePanel id={lessonId} guide={guide} />}
+          {route.view === "learn" && !guided && <LearnPanel id={lessonId} player={player} />}
           {route.view === "algs" && <AlgsPanel id={route.rest} player={player} />}
         </aside>}
       </main>

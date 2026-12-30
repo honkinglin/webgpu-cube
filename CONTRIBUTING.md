@@ -10,6 +10,8 @@ npm test && npm run build
 
 课程都在 `src/content/courses.ts`。正文里用反引号包住公式，界面会自动排版。
 
+一屏一步的傻瓜式课程在 `src/content/guides.ts`，写法约定见文件开头。没有写进这里的课会显示图文版。起始状态由公式倒推，正文里提到的颜色和方位请在 `tests/helpers.ts` 里加一条核对。
+
 演示只需要写公式，起始状态会自动倒推。`mask` 决定哪些贴纸保持彩色，可选值见 `src/core/masks.ts`。
 
 写给第一次碰魔方的人看：先说要找什么，再说怎么转，少用术语。
