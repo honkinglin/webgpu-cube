@@ -3,7 +3,7 @@ import { B, F, L, R, U, YELLOW, type Vec3 } from "../core/cube";
 import { demoStart } from "../content/demo";
 import { STICKER_HEX } from "../stage/palette";
 
-const GREY = "#625a60";
+const GREY = "#5a6170";
 
 /** 俯视图：顶面九格加四条侧边，OLL 和 PLL 用 */
 export function TopDiagram({ alg, kind }: { alg: string; kind: "oll" | "pll" }) {
@@ -25,7 +25,7 @@ export function TopDiagram({ alg, kind }: { alg: string; kind: "oll" | "pll" }) 
   }, [alg, kind]);
   return (
     <svg class="diagram" viewBox="0 0 85 85" aria-hidden="true">
-      <rect width="85" height="85" rx="9" fill="#1a171c" />
+      <rect width="85" height="85" rx="9" fill="#16181d" />
       {cells.map((c, i) => <rect key={i} x={c.x} y={c.y} width={c.w} height={c.h} rx={Math.min(c.w, c.h) / 4} fill={c.fill} />)}
     </svg>
   );
@@ -51,7 +51,7 @@ export function IsoDiagram({ alg, order }: { alg: string; order: number }) {
   }, [alg, order]);
   return (
     <svg class="diagram" viewBox="0 0 85 90" aria-hidden="true">
-      <polygon points="42.5,3 80,23.5 80,65 42.5,86 5,65 5,23.5" fill="#1a171c" stroke="#1a171c" stroke-width="4" stroke-linejoin="round" />
+      <polygon points="42.5,3 80,23.5 80,65 42.5,86 5,65 5,23.5" fill="#16181d" stroke="#16181d" stroke-width="4" stroke-linejoin="round" />
       {cells.map((c, i) => <polygon key={i} points={c.points} fill={c.fill} />)}
     </svg>
   );

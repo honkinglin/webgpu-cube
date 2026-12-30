@@ -65,7 +65,7 @@ export function LearnPanel({ id, player }: { id: string; player: Player }) {
   return (
     <div class="panel-body">
       <ProgressCube />
-      <nav class="tabs" aria-label="课程">
+      <nav class="tabs tray" aria-label="课程">
         {COURSES.map((c) => (
           <a key={c.id} href={`#/learn/${c.lessons[0].id}`} aria-current={c.id === course.id ? "page" : undefined}>{c.name}</a>
         ))}

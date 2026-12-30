@@ -5,14 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>拧一下：在线魔方与复原教程</title>
     <meta name="description" content="打开网页就能拧的 3D 魔方，2 到 10 阶。从零开始的复原教程、经过验证的公式库，还有一步步带你复原的教练。" />
-    <meta name="theme-color" content="#f4b6c6" />
+    <meta name="theme-color" content="#0f1218" />
     <script>
-      // 在首次绘制前定好主题，避免夜间打开时闪一下白天的配色
+      // 在首次绘制前定好主题，避免打开时闪一下另一套配色
       (function () {
         var t = null;
         try { t = JSON.parse(localStorage.getItem("twist:theme")); } catch (e) {}
-        if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        document.documentElement.dataset.theme = t;
+        document.documentElement.dataset.theme = t === "light" ? "light" : "dark";
       })();
     </script>
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />

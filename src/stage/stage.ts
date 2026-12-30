@@ -4,8 +4,8 @@ import {
 import { MASKS, type MaskName } from "../core/masks";
 import { createRenderer } from "../render";
 import { cross, dot, lookAt, multiply, normalize, perspective, rotateAxis, sub, type Mat4 } from "../render/math";
-import { DIMMED, INSTANCE_FLOATS, PLASTIC, type Frame, type Renderer } from "../render/types";
-import { buildPalette } from "./palette";
+import { DIMMED, INSTANCE_FLOATS, PLASTIC, RIPPLES, WIN, type Frame, type Renderer } from "../render/types";
+import { SCENES, buildGround, buildPalette, hexToRgb, type SceneName } from "./palette";
 
 const FOV = (32 * Math.PI) / 180;
 const HOME_YAW = 0.62, HOME_PITCH = 0.52;
@@ -48,7 +48,17 @@ export class Stage {
   readonly element = document.createElement("div");
   private labels: HTMLSpanElement[] = [];
   private renderer: Renderer | null = null;
-  private palette = buildPalette();
+  private palette = buildPalette("dark");
+  private clear = hexToRgb(SCENES.dark.fog);
+  private ground = buildGround();
+  /** 最近几次波纹的开始时间 */
+  private ripples = [-1e9, -1e9, -1e9, -1e9];
+  private wonAt = -1e9;
+  /** 画布铺满整个区域，魔方则摆在 frame 元素所在的位置 */
+  private frameEl: HTMLElement | null = null;
+  private view = { x: 0, y: 0, w: 0, h: 0 };
+  private spinning = false;
+  private lastFrame = 0;
   private instances = new Float32Array(0);
   private mask: MaskName = "all";
   private focus = new Set<string>();
@@ -61,6 +71,7 @@ export class Stage {
   private basis: { right: Vec3; up: Vec3; back: Vec3 } = { right: [1, 0, 0], up: [0, 1, 0], back: [0, 0, 1] };
   private viewProj: Mat4 = new Float32Array(16);
   private raf = 0;
+  private observer = new ResizeObserver(() => this.resize());
   private reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor() {
@@ -78,7 +89,7 @@ export class Stage {
       this.labels.push(span);
       this.element.append(span);
     }
-    new ResizeObserver(() => this.resize()).observe(this.element);
+    this.observer.observe(this.element);
     this.canvas.addEventListener("pointerdown", this.onDown);
     this.canvas.addEventListener("pointermove", this.onMovePointer);
     this.canvas.addEventListener("pointerup", this.onUp);
@@ -99,11 +110,37 @@ export class Stage {
       this.onError?.("这个浏览器既不支持 WebGPU 也不支持 WebGL2，看不到 3D 魔方。请换用新版 Chrome、Edge、Safari 或 Firefox。");
       return;
     }
+    this.size = "";
     this.onReady?.(this.renderer.backend);
     this.resize();
   }
 
   // —— 对外操作 ——
+
+  /** 指定魔方摆放的位置。换位置时镜头会滑过去 */
+  setFrame(el: HTMLElement) {
+    if (this.frameEl) this.observer.unobserve(this.frameEl);
+    this.frameEl = el;
+    this.observer.observe(el);
+    this.invalidate();
+  }
+
+  setScene(name: SceneName) {
+    this.palette = buildPalette(name);
+    this.clear = hexToRgb(SCENES[name].fog);
+    this.invalidate();
+  }
+
+  /** 标题画面里缓缓环绕 */
+  setSpinning(on: boolean) {
+    this.spinning = on && !this.reduced.matches;
+    this.invalidate();
+  }
+
+  celebrate() {
+    if (!this.reduced.matches) this.wonAt = performance.now();
+    this.invalidate();
+  }
 
   /** 换一颗魔方。未播完的动画会先立即生效 */
   load(state: CubeState, options: { mask?: MaskName; focus?: Vec3[]; interactive?: boolean } = {}) {
@@ -140,6 +177,8 @@ export class Stage {
   }
 
   resetView() {
+    // 环绕过很多圈时取最近的一圈，避免倒着转回来
+    this.yaw -= Math.round((this.yaw - HOME_YAW) / (Math.PI * 2)) * Math.PI * 2;
     this.viewTween = { yaw: HOME_YAW, pitch: HOME_PITCH };
     this.invalidate();
   }
@@ -166,11 +205,22 @@ export class Stage {
       if (Math.abs(this.viewTween.yaw - this.yaw) + Math.abs(this.viewTween.pitch - this.pitch) < 1e-3) this.viewTween = null;
       again = true;
     }
+    if (this.spinning && !this.drag) {
+      this.yaw += Math.min(now - this.lastFrame, 50) * 0.00016;
+      again = true;
+    }
+    this.lastFrame = now;
+    if (this.glide()) again = true;
     this.updateCamera();
+    const age = (t: number) => Math.min(99, Math.max(0, (now - t) / 1000));
+    this.palette.set(this.ripples.map(age), RIPPLES * 4);
+    this.palette[WIN * 4] = age(this.wonAt);
+    if (this.ripples.some((t) => now - t < 2200) || now - this.wonAt < 3500) again = true;
     const count = this.writeInstances();
     const pulsing = this.focus.size > 0;
     const frame: Frame = {
       viewProj: this.viewProj, eye: this.eye, palette: this.palette, instances: this.instances, count,
+      ground: this.ground, clear: this.clear,
       pulse: !pulsing ? 0 : this.reduced.matches ? 0.6 : 0.5 + 0.5 * Math.sin(now / 260),
     };
     this.renderer.draw(frame);
@@ -200,10 +250,35 @@ export class Stage {
   private commit(job: Job, interrupted: boolean) {
     if (job.move.turns % 4) {
       this.state.apply(job.move);
-      if (!interrupted) this.onSnap?.();
+      if (!interrupted) {
+        this.onSnap?.();
+        this.ripple();
+      }
       this.onMove?.(job.move, this.userJobs.has(job));
     }
     job.done(!interrupted);
+  }
+
+  private ripple() {
+    if (this.reduced.matches) return;
+    const now = performance.now();
+    // 打乱时转得太密，隔一会儿才起一圈
+    if (now - Math.max(...this.ripples) < 130) return;
+    this.ripples[this.ripples.indexOf(Math.min(...this.ripples))] = now;
+  }
+
+  /** 让取景框滑向目标位置，返回是否还在移动 */
+  private glide(snap = false): boolean {
+    const outer = this.element.getBoundingClientRect();
+    const box = (this.frameEl ?? this.element).getBoundingClientRect();
+    if (!box.width || !box.height) return false;
+    const goal = { x: box.left - outer.left, y: box.top - outer.top, w: box.width, h: box.height };
+    const v = this.view;
+    const far = Math.abs(goal.x - v.x) + Math.abs(goal.y - v.y) + Math.abs(goal.w - v.w) + Math.abs(goal.h - v.h);
+    if (snap || !v.w || this.reduced.matches || far < 0.5) { this.view = goal; return false; }
+    const k = 0.16;
+    this.view = { x: v.x + (goal.x - v.x) * k, y: v.y + (goal.y - v.y) * k, w: v.w + (goal.w - v.w) * k, h: v.h + (goal.h - v.h) * k };
+    return true;
   }
 
   private writeInstances(): number {
@@ -232,7 +307,8 @@ export class Stage {
   }
 
   private updateCamera() {
-    const { clientWidth: w, clientHeight: h } = this.element;
+    const { x, y, w, h } = this.view;
+    const W = Math.max(1, this.element.clientWidth), H = Math.max(1, this.element.clientHeight);
     const aspect = Math.max(w, 1) / Math.max(h, 1);
     // 让魔方的外接球连同留白始终放得下
     const fit = Math.min(1, aspect);
@@ -243,7 +319,9 @@ export class Stage {
     const right = normalize(cross([0, 1, 0], back));
     const up = cross(back, right);
     this.basis = { right, up, back };
-    this.viewProj = multiply(perspective(FOV, aspect, 0.5, 60), lookAt(this.eye, right, up, back));
+    // 先按取景框投影，再把取景框摆到整张画布里的对应位置
+    const place = new Float32Array([w / W, 0, 0, 0, 0, h / H, 0, 0, 0, 0, 1, 0, (2 * x + w) / W - 1, 1 - (2 * y + h) / H, 0, 1]);
+    this.viewProj = multiply(place, multiply(perspective(FOV, aspect, 0.5, 60), lookAt(this.eye, right, up, back)));
   }
 
   private project(p: Vec3): [number, number] {
@@ -272,12 +350,19 @@ export class Stage {
     });
   }
 
+  private resized = false;
+  private size = "";
   private resize() {
     const { clientWidth: w, clientHeight: h } = this.element;
     if (!this.renderer || !w || !h) return;
-    const dpr = Math.min(devicePixelRatio || 1, 2.5);
-    this.renderer.resize(Math.round(w * dpr), Math.round(h * dpr));
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const size = `${w}x${h}@${dpr}`;
+    if (size !== this.size) {
+      this.size = size;
+      this.renderer.resize(Math.round(w * dpr), Math.round(h * dpr));
+    }
     // 立刻重画，避免尺寸变化后闪一帧空白
+    if (!this.resized) { this.resized = true; this.glide(true); }
     cancelAnimationFrame(this.raf);
     this.frame(performance.now());
   }
@@ -286,9 +371,9 @@ export class Stage {
 
   /** 屏幕坐标下的射线与整颗魔方求交 */
   private pick(px: number, py: number): Hit | null {
-    const { clientWidth: w, clientHeight: h } = this.element;
+    const { x: left, y: top, w, h } = this.view;
     const t = Math.tan(FOV / 2);
-    const x = ((px / w) * 2 - 1) * t * (w / h), y = (1 - (py / h) * 2) * t;
+    const x = (((px - left) / w) * 2 - 1) * t * (w / h), y = (1 - ((py - top) / h) * 2) * t;
     const { right, up, back } = this.basis;
     const d = normalize([0, 1, 2].map((i) => right[i] * x + up[i] * y - back[i]) as Vec3);
     let near = -Infinity, far = Infinity, axis = 0;

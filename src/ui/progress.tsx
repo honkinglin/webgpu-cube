@@ -47,8 +47,8 @@ export function ProgressCube() {
   return (
     <div class="progress">
       <svg viewBox="0 0 100 104" aria-hidden="true">
-        <polygon points="50,4 93,26 93,74 50,96 7,74 7,26" fill="#1a171c" stroke="#1a171c" stroke-width="7" stroke-linejoin="round" />
-        {CELLS.map((c, i) => <polygon key={`e${i}`} points={c.points} fill="#4b434b" />)}
+        <polygon points="50,4 93,26 93,74 50,96 7,74 7,26" fill="#16181d" stroke="#16181d" stroke-width="7" stroke-linejoin="round" />
+        {CELLS.map((c, i) => <polygon key={`e${i}`} points={c.points} fill="#3a4150" />)}
         {CELLS.map((c, i) => {
           const id = ALL_LESSONS[i]?.lesson.id;
           return id && progress.has(id) ? <polygon key={id} points={c.points} fill={c.fill} class={id === progress.fresh ? "fresh" : undefined} /> : null;

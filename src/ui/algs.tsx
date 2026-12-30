@@ -58,7 +58,7 @@ export function AlgsPanel({ id, player }: { id: string; player: Player }) {
   }, [key]);
   return (
     <div class="panel-body">
-      <nav class="tabs" aria-label="公式分类">
+      <nav class="tabs tray" aria-label="公式分类">
         {Object.entries(SETS).map(([k, s]) => <a key={k} href={`#/algs/${k}`} aria-current={k === key ? "page" : undefined}>{s.name}</a>)}
       </nav>
       <h1>{set.title}</h1>

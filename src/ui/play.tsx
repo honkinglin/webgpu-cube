@@ -4,7 +4,7 @@ import { describeToken } from "../core/notation";
 import { stagesFor } from "../core/coach";
 import { ORDERS, type Session } from "../stage/session";
 import { STICKER_HEX } from "../stage/palette";
-import { readLocal, useStore, writeLocal } from "../stage/store";
+import { useStore } from "../stage/store";
 import { ProgressCube } from "./progress";
 import { Tokens, formatTime } from "./text";
 
@@ -50,14 +50,14 @@ function Keypad({ session }: { session: Session }) {
   return (
     <div class="keypad-wrap">
       <div class="row">
-      <div class="depths" role="group" aria-label="整体转动">
+      <div class="depths tray" role="group" aria-label="整体转动">
         <span>整体转</span>
         {["x", "x'", "y", "y'", "z", "z'"].map((t) => (
           <button type="button" key={t} disabled={session.busy} title={describeToken(t)} aria-label={`${t}，${describeToken(t)}`} onClick={() => session.input(t)}>{t}</button>
         ))}
       </div>
       {depths > 1 && (
-        <div class="depths" role="group" aria-label="转第几层">
+        <div class="depths tray" role="group" aria-label="转第几层">
           <span>转第几层</span>
           {Array.from({ length: depths }, (_, i) => i + 1).map((d) => (
             <button type="button" key={d} aria-pressed={d === layer} onClick={() => setDepth(d)}>{d}</button>
@@ -72,7 +72,7 @@ function Keypad({ session }: { session: Session }) {
           return (
             <button
               type="button" key={token} class="sticker-key" disabled={session.busy}
-              style={{ "--sticker": c === null ? "#fff" : STICKER_HEX[c], "--on-sticker": c !== null && [0, 4, 5].includes(c) ? "#fff" : "#1a171c" }}
+              style={{ "--sticker": c === null ? "#fff" : STICKER_HEX[c], "--on-sticker": c !== null && [0, 4, 5].includes(c) ? "#fff" : "#16181d" }}
               title={describeToken(token)}
               aria-label={`${token}，${describeToken(token)}${c === null ? "" : `，${COLOR_NAMES[c]}色中心`}`}
               onClick={() => session.input(token)}
@@ -145,7 +145,7 @@ export function PlayDeck({ session }: { session: Session }) {
   return (
     <>
       <div class="deck-top">
-        <div class="orders" role="group" aria-label="魔方阶数">
+        <div class="orders tray" role="group" aria-label="魔方阶数">
           {ORDERS.map((n) => (
             <button type="button" key={n} aria-pressed={n === session.order} aria-label={`${n} 阶`} disabled={session.busy}
               onClick={() => session.setOrder(n)}>{n}</button>
@@ -170,9 +170,6 @@ export function PlayDeck({ session }: { session: Session }) {
 
 export function PlayPanel({ session }: { session: Session }) {
   useStore(session);
-  const [welcome, setWelcome] = useState(() => !readLocal("welcomed", false));
-  const dismiss = () => { writeLocal("welcomed", true); setWelcome(false); };
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.target instanceof HTMLInputElement) return;
@@ -193,17 +190,7 @@ export function PlayPanel({ session }: { session: Session }) {
 
   return (
     <div class="panel-body">
-      {welcome && !session.coaching && (
-        <section class="panel-block">
-          <h1>人人都能拧好一个魔方</h1>
-          <p>拖动魔方试试手感。没拧过也没关系，教程从认识魔方开始，一步一步带你复原。</p>
-          <div class="row">
-            <a class="button" href="#/learn/basics/pieces" onClick={dismiss}>从零开始学</a>
-            <button type="button" class="link" onClick={dismiss}>先自己玩</button>
-          </div>
-        </section>
-      )}
-      {!welcome && !session.coaching && <ProgressCube />}
+      {!session.coaching && <ProgressCube />}
       <section class="panel-block">
         <div class="row">
           <button type="button" class="button" disabled={session.busy} onClick={() => void session.scramble()}>{session.busy ? "正在打乱" : "打乱"}</button>

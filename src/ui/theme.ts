@@ -1,19 +1,18 @@
+import { SCENES } from "../stage/palette";
 import { Store, readLocal, writeLocal } from "../stage/store";
 
 export type Theme = "light" | "dark";
 
-/** 没手动选过就一直跟随系统；选过之后以选择为准 */
+/** 默认黑底，场景灯光在暗处最好看；手动切换后会记住 */
 class ThemeStore extends Store {
-  private system = matchMedia("(prefers-color-scheme: dark)");
   private chosen = readLocal<Theme | null>("theme", null);
 
   constructor() {
     super();
-    this.system.addEventListener("change", () => this.apply());
     this.apply();
   }
   get current(): Theme {
-    return this.chosen === "light" || this.chosen === "dark" ? this.chosen : this.system.matches ? "dark" : "light";
+    return this.chosen === "light" ? "light" : "dark";
   }
   toggle() {
     this.chosen = this.current === "dark" ? "light" : "dark";
@@ -22,7 +21,7 @@ class ThemeStore extends Store {
   }
   private apply() {
     document.documentElement.dataset.theme = this.current;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", this.current === "dark" ? "#4a2f41" : "#f4b6c6");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", SCENES[this.current].fog);
     this.emit();
   }
 }

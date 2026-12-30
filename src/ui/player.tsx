@@ -14,7 +14,7 @@ export function PlayerDeck({ player }: { player: Player }) {
     <div class="player">
       <div class="player-head">
         <strong>{player.title}</strong>
-        <div class="depths" role="group" aria-label="播放速度">
+        <div class="depths tray" role="group" aria-label="播放速度">
           {SPEEDS.map(([k, name]) => (
             <button type="button" key={k} aria-pressed={player.speed === k} aria-label={`${name}速`} onClick={() => player.setSpeed(k)}>{name}</button>
           ))}

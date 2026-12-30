@@ -47,14 +47,14 @@ function Confetti() {
   return <canvas class="confetti" ref={ref} aria-hidden="true" />;
 }
 
-export function Result({ session }: { session: Session }) {
+export function Result({ session, onWin }: { session: Session; onWin: () => void }) {
   useStore(session);
   const done = session.timer === "done";
   const [open, setOpen] = useState(false);
   // 只在“刚刚复原”的一刻弹出，切换页面回来不会重复
   const was = useRef(done);
   useEffect(() => {
-    if (done && !was.current) { setOpen(true); sound.win(); }
+    if (done && !was.current) { setOpen(true); sound.win(); onWin(); }
     if (!done) setOpen(false);
     was.current = done;
   }, [done]);

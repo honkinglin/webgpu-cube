@@ -14,12 +14,13 @@ export async function createWebGPU(canvas: HTMLCanvasElement, onLost: () => void
   if (!context) return null;
 
   const format = navigator.gpu.getPreferredCanvasFormat();
-  context.configure({ device, format, alphaMode: "premultiplied" });
+  context.configure({ device, format, alphaMode: "opaque" });
 
   let destroyed = false;
   void device.lost.then(() => { if (!destroyed) onLost(); });
 
   const mesh = roundedCube();
+  const groundMesh = roundedCube(0.12, 1);
   const upload = (data: Float32Array | Uint16Array, usage: number) => {
     const buffer = device.createBuffer({ size: Math.ceil(data.byteLength / 4) * 4, usage, mappedAtCreation: true });
     new Uint8Array(buffer.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
@@ -32,6 +33,9 @@ export async function createWebGPU(canvas: HTMLCanvasElement, onLost: () => void
   const uniformBuffer = device.createBuffer({
     size: uniforms.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
+  const groundVertices = upload(groundMesh.vertices, GPUBufferUsage.VERTEX);
+  const groundIndices = upload(groundMesh.indices, GPUBufferUsage.INDEX);
+  let groundInstances: GPUBuffer | null = null;
   let instanceBuffer: GPUBuffer | null = null;
 
   const module = device.createShaderModule({ code: shader });
@@ -69,16 +73,6 @@ export async function createWebGPU(canvas: HTMLCanvasElement, onLost: () => void
     depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
     multisample: { count: SAMPLES },
   });
-  const over: GPUBlendComponent = { srcFactor: "one", dstFactor: "one-minus-src-alpha" };
-  const shadowPipeline = device.createRenderPipeline({
-    layout,
-    vertex: { module, entryPoint: "vsShadow" },
-    fragment: { module, entryPoint: "fsShadow", targets: [{ format, blend: { color: over, alpha: over } }] },
-    primitive: { topology: "triangle-strip" },
-    depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" },
-    multisample: { count: SAMPLES },
-  });
-
   let color: GPUTexture | null = null;
   let depth: GPUTexture | null = null;
 
@@ -110,7 +104,7 @@ export async function createWebGPU(canvas: HTMLCanvasElement, onLost: () => void
       const pass = encoder.beginRenderPass({
         colorAttachments: [{
           view: color.createView(), resolveTarget: context.getCurrentTexture().createView(),
-          clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "discard",
+          clearValue: [...frame.clear, 1], loadOp: "clear", storeOp: "discard",
         }],
         depthStencilAttachment: {
           view: depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "discard",
@@ -122,8 +116,11 @@ export async function createWebGPU(canvas: HTMLCanvasElement, onLost: () => void
       pass.setVertexBuffer(1, instanceBuffer);
       pass.setIndexBuffer(indexBuffer, "uint16");
       pass.drawIndexed(mesh.indices.length, frame.count);
-      pass.setPipeline(shadowPipeline);
-      pass.draw(4);
+      groundInstances ??= upload(frame.ground, GPUBufferUsage.VERTEX);
+      pass.setVertexBuffer(0, groundVertices);
+      pass.setVertexBuffer(1, groundInstances);
+      pass.setIndexBuffer(groundIndices, "uint16");
+      pass.drawIndexed(groundMesh.indices.length, frame.ground.length / INSTANCE_FLOATS);
       pass.end();
       device.queue.submit([encoder.finish()]);
     },
