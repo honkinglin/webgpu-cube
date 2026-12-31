@@ -3,8 +3,8 @@ import { ALL_LESSONS } from "../src/content/courses";
 import { demoStart } from "../src/content/demo";
 import { GUIDES } from "../src/content/guides";
 import { practiceState, randomTap, tapMatches } from "../src/content/practice";
-import { nextHint, remaining, stageOf } from "../src/core/coach";
-import { F, GREEN_ORANGE_CHECK } from "./helpers";
+import { ALG, STAGES_3, followAll, nextHint, remaining, stageOf } from "../src/core/coach";
+import { F, GREEN_ORANGE_CHECK, TOP_LAYER_CHECK } from "./helpers";
 import { parseAlg, tokenize } from "../src/core/notation";
 import { scramble } from "../src/core/scramble";
 import { MASKS } from "../src/core/masks";
@@ -30,9 +30,17 @@ describe("傻瓜式课程", () => {
     for (const m of JSON.stringify(s).matchAll(/`([^`]+)`/g)) for (const t of tokenize(m[1])) expect(() => parseAlg(t, 3)).not.toThrow();
     if (s.kind === "turn" && s.notes) expect(s.notes.length).toBe(tokenize(s.demo.alg).length);
   });
-  it.each(steps.filter((x) => x.s.kind === "turn" && x.id.startsWith("3x3")).map((x) => [x.name, x.s] as const))("%s 开始时没拼好，做完就到位", (_, s) => {
+  it.each(steps.filter((x) => x.s.kind === "turn" && x.id.startsWith("3x3")).map((x) => [x.name, x.s, x.id] as const))("%s 开始时没拼好，做完就到位", (_, s, id) => {
     const c = start(s);
-    const stage = s.demo.base ? 0 : s.demo.mask === "whiteEdges" ? 1 : 2;
+    const stage = STAGES_3.findIndex((x) => x.lesson === id);
+    if (stage >= 3) {
+      // 有 base 的是分段练习或只做一步，下面单独核对
+      if (s.demo.base) return;
+      if (stage < 7) expect(stageOf(c)).toBeLessThanOrEqual(stage);
+      expect(c.isSolved()).toBe(false);
+      expect(stageOf(c.applyAll(parseAlg(s.demo.alg, 3)))).toBeGreaterThan(stage);
+      return;
+    }
     expect(remaining(c, stage)).toBeGreaterThan(0);
     c.applyAll(parseAlg(s.demo.alg, 3));
     expect(remaining(c, stage)).toBe(0);
@@ -52,7 +60,8 @@ describe("傻瓜式课程", () => {
       expect(good, s.options[i].text).toBe(i === s.answer);
     });
   });
-  it.each([[0, 1], [0, 2], [0, 4], [1, 2], [1, 3], [1, 4], [2, 1], [2, 2], [2, 4]])("练习 阶段 %i 差 %i 块：出题正确，跟着提示一定能完成", (stage, left) => {
+  it.each([[0, 1], [0, 2], [0, 4], [1, 2], [1, 3], [1, 4], [2, 1], [2, 2], [2, 4],
+    [3, 1], [3, 2], [3, 4], [4, 1], [4, 2], [4, 3], [5, 1], [5, 2], [6, 1], [6, 2], [7, 1], [7, 2]])("练习 阶段 %i 差 %i 块：出题正确，跟着提示一定能完成", (stage, left) => {
     const random = seeded(stage * 100 + left + 1);
     for (let i = 0; i < 40; i++) {
       const c = practiceState(stage, left, random);
@@ -76,4 +85,22 @@ describe("傻瓜式课程", () => {
     }
   });
   it("正文提到的颜色与画面一致", () => GREEN_ORANGE_CHECK());
+  it("后五课写到的图案与画面一致", () => TOP_LAYER_CHECK());
+  it("分段练习首尾相接，接起来就是整条公式", () => {
+    for (const [id, alg] of [["3x3/middle", ALG.midRight], ["3x3/yellow-face", ALG.sune], ["3x3/top-corners", ALG.corners], ["3x3/top-edges", ALG.edges]]) {
+      const parts = GUIDES[id].filter((s) => /半段：|^第.段：/.test(s.title));
+      expect(parts.map((s) => s.demo.alg).join(" "), id).toBe(alg);
+      const all = parts.map((s) => s.demo);
+      all.slice(1).forEach((d, i) => expect(view(demoStart({ order: 3, ...d }))).toBe(view(demoStart({ order: 3, ...all[i] }).applyAll(parseAlg(all[i].alg, 3)))));
+    }
+  });
+  it("公式做到一半也认得出接下来该转哪一步", () => {
+    const tokens = tokenize(ALG.edges);
+    const at = followAll(tokens, parseAlg("R U' R U R", 3), 3)!;
+    expect(at.cursor).toBe(5);
+    expect(followAll(tokens, parseAlg("R U", 3), 3)).toBeNull();
+    expect(followAll(tokens, parseAlg(ALG.edges, 3), 3)).toBeNull();
+    // 半圈拆成两下，转了一下时剩下另一下
+    expect(followAll(["U2", "R"], parseAlg("U", 3), 3)).toEqual({ tokens: ["U", "R"], cursor: 0 });
+  });
 });

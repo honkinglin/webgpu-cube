@@ -79,7 +79,7 @@ void main() {
   vec3 plastic = isGround ? palette[8].rgb : palette[7].rgb;
   vec3 base = mix(plastic, palette[min(vColor, 7)].rgb, mask);
   float lit = vGlow * mask * eye.w;
-  base = mix(base, vec3(1.0), lit * 0.45);
+  base = mix(base, vec3(1.0), lit * 0.13);
   float diffuse = 0.74 + 0.24 * n.y + 0.42 * max(dot(n, l), 0.0) + 0.08 * n.z;
   float fresnel = 0.04 + 0.5 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
   float spec = pow(max(dot(n, h), 0.0), 90.0) * mix(0.08, 0.35, mask);

@@ -29,6 +29,9 @@ export function GuideDeck({ guide }: { guide: Guide }) {
   );
 }
 
+const leftText = (stage: number, n: number) =>
+  stage < 4 ? t("还差 {n} 块。", { n }) : n ? t("公式还要做 {n} 遍。", { n }) : t("只差把顶层转正。");
+
 const doneLabel = (id: string) => ALL_LESSONS.findIndex((l) => l.lesson.id === id);
 
 function Catalog({ id }: { id: string }) {
@@ -57,6 +60,17 @@ function Catalog({ id }: { id: string }) {
 function Finish({ guide }: { guide: Guide }) {
   const next = ALL_LESSONS[doneLabel(guide.id) + 1];
   const learned = progress.has(guide.id);
+  if (learned && guide.id === "3x3/top-edges") return (
+    <>
+      <h1>{t("你会复原三阶魔方了")}</h1>
+      <p>{t("八步全学完了。现在找一颗打乱的魔方，从头到尾自己拼一次，卡住时教练会告诉你下一步。")}</p>
+      <div class="guide-nav">
+        <a class="button" href="#/solve">{t("复原手上的魔方")}</a>
+        <a class="button quiet" href="#/play">{t("在线拧一颗")}</a>
+        <button type="button" class="button quiet" onClick={() => guide.go(0)}>{t("从头再看一遍")}</button>
+      </div>
+    </>
+  );
   return (
     <>
       <h1>{learned ? t("这一课学会了") : t("还差最后的练习")}</h1>
@@ -120,8 +134,9 @@ export function GuidePanel({ id, guide }: { id: string; guide: Guide }) {
                   : round.type === "tokens" ? t("按顺序转出魔方下面这几步。")
                   : round.type === "repeat" ? t("不看箭头，右手公式连做遍数：{n}。", { n: round.times })
                   : guide.done ? t("拼好了。")
-                  : guide.round === 0 ? t("先跟着箭头做。还差 {n} 块。", { n: guide.left }) : t("这次自己来，卡住了就看提示。还差 {n} 块。", { n: guide.left })}</p>
-                {guide.hinting && guide.hintText && !guide.done && <p class="tip">{guide.hintText()}</p>}
+                  : guide.midway && !guide.hinting ? t("公式做到一半，前面拼好的会暂时散开。别停，把它做完。")
+                  : <>{guide.round === 0 ? t("先跟着箭头做。") : t("这次自己来，卡住了就看提示。")} {leftText(round.stage, guide.left)}</>}</p>
+                {guide.hinting && guide.hintText && !guide.done && <p class="tip">{guide.hintText()}{guide.hintWhy && <><br />{guide.hintWhy()}</>}</p>}
               </>
             )}
             {s.kind === "quiz" && (

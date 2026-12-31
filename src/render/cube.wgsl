@@ -104,7 +104,7 @@ fn fsCube(in: VertexOut) -> @location(0) vec4f {
   let plastic = select(scene.palette[7].rgb, scene.palette[8].rgb, isGround);
   var base = mix(plastic, scene.palette[min(in.color, 7u)].rgb, mask);
   let lit = in.glow * mask * scene.eye.w;
-  base = mix(base, vec3f(1.0), lit * 0.45);
+  base = mix(base, vec3f(1.0), lit * 0.13);
 
   let diffuse = 0.74 + 0.24 * n.y + 0.42 * max(dot(n, l), 0.0) + 0.08 * n.z;
   let fresnel = 0.04 + 0.5 * pow(1.0 - max(dot(n, v), 0.0), 5.0);

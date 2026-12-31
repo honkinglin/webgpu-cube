@@ -1,4 +1,5 @@
 import { ALG } from "../core/coach";
+import { tokenize } from "../core/notation";
 import type { Vec3 } from "../core/cube";
 import type { Demo } from "./courses";
 import type { TapTarget } from "./practice";
@@ -38,6 +39,14 @@ const solved = { alg: "", fromSolved: true };
 const FLOWER = "F2 R2 B2 L2";
 const T = ALG.trigger;
 const times = (n: number) => Array(n).fill(T).join(" ");
+/** 把公式倒过来做，用来摆出“做到一半”或“做之前”的样子 */
+const undo = (alg: string) => tokenize(alg).reverse().map((x) => (x.endsWith("2") ? x : x.endsWith("'") ? x.slice(0, -1) : `${x}'`)).join(" ");
+const { midRight: MR, midLeft: ML, yellowCross: YC, sune: S, corners: TC, edges: TE } = ALG;
+const MR_NOTES = ["顶层往左，先躲开", "右层往上", "顶层往右", "右层往下", "顶层往右", "前层逆时针", "顶层往左", "前层顺时针"];
+const YC_NOTES = ["前层顺时针，打开", "上", "左", "下", "右", "前层逆时针，关上"];
+const S_NOTES = ["右层往上", "顶层往左", "右层往下", "顶层往左", "右层往上", "顶层转半圈", "右层往下"];
+const TC_NOTES = ["右层往下", "前层顺时针", "右层往下", "后层转半圈", "右层往上", "前层逆时针", "右层往下", "后层转半圈", "右层转半圈"];
+const TE_NOTES = ["右层往上", "顶层往右", "右层往上", "顶层往左", "右层往上", "顶层往左", "右层往上", "顶层往右", "右层往下", "顶层往右", "右层转半圈"];
 const MIXED = "R U F' L2 D B' R2 U'";
 
 export const GUIDES: Record<string, GuideStep[]> = {
@@ -127,5 +136,104 @@ export const GUIDES: Record<string, GuideStep[]> = {
       { text: "对着它做右手公式，先让它上来", alg: T, why: "对。做一遍它就回到顶层，接着做，直到归位。" },
     ], answer: 1 },
     { kind: "practice", title: "自己拼三次白色底层", text: "", demo: solved, rounds: [{ type: "solve", stage: 2, left: 1 }, { type: "solve", stage: 2, left: 2 }, { type: "solve", stage: 2, left: 4 }] },
+  ],
+
+  "3x3/middle": [
+    { kind: "show", title: "目标：拼好中间一层", text: "底层已经好了。中间一层只差四个竖着的棱块，放好它们，下面两层就全部完成。", demo: { alg: "", mask: "twoLayers" } },
+    { kind: "show", title: "在顶层找一块不带黄色的棱", text: "带黄色的棱属于顶层，都变灰了。正在闪的这块是绿色和橙色，它的家在中间一层。", demo: { alg: "", base: undo(MR), mask: "twoLayers" }, focus: [[1, 2, 2]] },
+    { kind: "turn", title: "先对颜色：转顶层", text: "看它侧面那一格：绿色。转顶层，让绿色停在绿色中心上面，连成一条竖线。", demo: { alg: "U", base: undo(MR), mask: "twoLayers" }, focus: [[2, 2, 1]], done: "绿色连成一条了，和拼白色十字时一样。" },
+    { kind: "quiz", title: "它该往左插，还是往右插？", text: "竖线对好了，再看它朝上的那一格：是橙色。橙色中心在右边。", demo: { alg: MR, mask: "twoLayers" }, focus: [[1, 2, 2]], options: [
+      { text: "往左插", alg: ML, why: "左边是红色中心，橙色放过去就错了。" },
+      { text: "往右插", alg: MR, why: "对。朝上那格的颜色在哪边，就往哪边插。" },
+    ], answer: 1 },
+    { kind: "turn", title: "往右插，前半段：躲开，带出来", text: "先让棱往左躲开，再把右前方的角从底层带上来。", demo: { alg: "U R U' R'", base: undo("U' F' U F"), mask: "twoLayers" }, focus: [[1, 2, 2]], notes: MR_NOTES.slice(0, 4), done: "底层缺了一个角，这是正常的，马上就放回去。" },
+    { kind: "turn", title: "往右插，后半段：一起放回去", text: "现在角和棱都在顶层。这四步让它们凑成一对，再一起回家。", demo: { alg: "U' F' U F", mask: "twoLayers" }, notes: MR_NOTES.slice(4), done: "角回来了，棱也插进去了。" },
+    { kind: "turn", title: "连起来做一遍", text: "记法：前四步动右层和顶层，后四步动前层和顶层。", demo: { alg: MR, mask: "twoLayers" }, focus: [[1, 2, 2]], notes: MR_NOTES, done: "这就是往右插，一共八步。" },
+    { kind: "turn", title: "往左插：左右反过来", text: "这次朝上的是红色，红色中心在左边。做法和往右插一样，只是换成左手。", demo: { alg: ML, mask: "twoLayers" }, focus: [[1, 2, 2]], notes: ["顶层往右，先躲开", "左层往上", "顶层往左", "左层往下", "顶层往左", "前层顺时针", "顶层往右", "前层逆时针"], done: "往右插的镜子版。先躲开的方向，总是和要去的方向相反。" },
+    { kind: "turn", title: "棱对在别的面上：换个拿法", text: "这块棱已经和右边的绿色中心连成一条。把整个魔方转过来，让它正对着你，再开始插。", demo: { alg: "y", base: undo(MR), mask: "twoLayers" }, focus: [[2, 2, 1]], notes: ["整个魔方一起转，点下面的 y 键"], done: "现在它在你面前了，接着判断往左还是往右。" },
+    { kind: "quiz", title: "顶层的棱都带黄色，中层却没好", text: "右前方这块棱装反了：绿色挨着橙色，橙色挨着绿色。怎么办？", demo: { alg: MR, base: `${undo(MR)} U' y ${ML} y' ${MR}`, mask: "twoLayers" }, focus: [[2, 1, 2]], options: [
+      { text: "继续转顶层，再找找别的棱", alg: "U", why: "顶层剩下的棱都带黄色，怎么转都没有能用的。" },
+      { text: "对着它做一遍往右插，把它换出来", alg: MR, why: "对。它会跑到顶层，然后照平常的办法重新插。" },
+    ], answer: 1 },
+    { kind: "turn", title: "不看箭头，插一次", text: "往右插。忘了就点“给我提示”，转错会自动退回来。", demo: { alg: MR, mask: "twoLayers" }, focus: [[1, 2, 2]], arrows: false, done: "记住了。中间一层就靠这一招。" },
+    { kind: "practice", title: "自己拼三次中间一层", text: "", demo: solved, rounds: [{ type: "solve", stage: 3, left: 1 }, { type: "solve", stage: 3, left: 2 }, { type: "solve", stage: 3, left: 4 }] },
+  ],
+
+  "3x3/yellow-cross": [
+    { kind: "show", title: "目标：顶面的黄色十字", text: "下面两层好了，轮到顶层。这一课只要四块黄棱朝上，角块和侧面的颜色都不用管。", demo: { alg: "", mask: "yellowEdges" } },
+    { kind: "show", title: "第一种样子：一字", text: "黄色中心和两块黄棱连成一条直线。", demo: { alg: "", base: undo(YC), mask: "yellowEdges" } },
+    { kind: "show", title: "第二种样子：拐角", text: "黄色中心和两块黄棱拼成一个直角，像钟表的指针指着九点整。", demo: { alg: "", base: undo(`${YC} ${YC}`), mask: "yellowEdges" } },
+    { kind: "show", title: "第三种样子：一个点", text: "只有中心是黄色，四块黄棱都没有朝上。", demo: { alg: "", base: undo(`${YC} U2 ${YC} ${YC}`), mask: "yellowEdges" } },
+    { kind: "quiz", title: "这是哪种样子？", text: "只看顶面的黄色。", demo: { alg: "", base: undo(`U2 ${YC} ${YC}`), mask: "yellowEdges" }, options: [
+      { text: "一个点", why: "除了中心，还有两块黄棱朝上，不止一个点。" },
+      { text: "一字", why: "一字的两块黄棱面对面。这两块是挨着的。" },
+      { text: "拐角", why: "对。两块黄棱挨着，拼成直角。朝哪边都算拐角。" },
+    ], answer: 2 },
+    { kind: "turn", title: "三种样子，都用这一条公式", text: "它就是把右手公式夹在中间：先转 `F` 打开，做一遍右手公式，再用 `F'` 关上。", demo: { alg: YC, mask: "yellowEdges" }, notes: YC_NOTES, done: "一字做一遍，就成了十字。" },
+    { kind: "quiz", title: "一字要横着放", text: "现在这个一字是竖着的，从你面前指向后面。怎么做？", demo: { alg: `U ${YC}`, mask: "yellowEdges" }, options: [
+      { text: "直接做公式", alg: YC, why: "竖着做，拼不出十字。" },
+      { text: "先转顶层，让它横过来，再做公式", alg: `U ${YC}`, why: "对。一字要像横着写的“一”，从左到右。" },
+    ], answer: 1 },
+    { kind: "turn", title: "拐角：放在后面和左面", text: "两块黄棱一块在后，一块在左，像九点整。摆好后做一遍公式。", demo: { alg: YC, base: undo(YC), mask: "yellowEdges" }, notes: YC_NOTES, done: "变成横着的一字了。再做一遍就是十字。" },
+    { kind: "turn", title: "拐角没摆好：先转顶层", text: "现在两块黄棱在前面和右面。先把它们转到后面和左面，再做公式。", demo: { alg: `U2 ${YC}`, base: undo(YC), mask: "yellowEdges" }, notes: ["转半圈，摆成九点整", ...YC_NOTES], done: "先摆好，再做公式。顶层怎么转都不会弄坏下面。" },
+    { kind: "turn", title: "一个点：随便拿，先做一遍", text: "一个点没有方向，不用摆。做一遍就会变成拐角。", demo: { alg: YC, base: undo(`U2 ${YC} ${YC}`), mask: "yellowEdges" }, notes: YC_NOTES, done: "点变拐角，拐角变一字，一字变十字。最多三遍。" },
+    { kind: "turn", title: "不看箭头，做一遍", text: "打开，右手公式，关上。", demo: { alg: YC, mask: "yellowEdges" }, arrows: false, done: "公式没有增加多少，只是多了一开一关。" },
+    { kind: "practice", title: "自己拼三次黄色十字", text: "", demo: solved, rounds: [{ type: "solve", stage: 4, left: 1 }, { type: "solve", stage: 4, left: 2 }, { type: "solve", stage: 4, left: 3 }] },
+  ],
+
+  "3x3/yellow-face": [
+    { kind: "show", title: "目标：顶面九格全黄", text: "黄色十字已经有了，还差四个角。这一课只把角的黄色翻到上面，侧面颜色先不管。", demo: { alg: "", mask: "yellow" } },
+    { kind: "show", title: "做到一半会乱，这是正常的", text: "看这条公式：下面两层会暂时散开，最后一步全都回来。所以开始了就要做完，别停在半路。", demo: { alg: S, mask: "yellow" } },
+    { kind: "turn", title: "前半段：上，左，下，左", text: "和右手公式很像，只有第四步不同：顶层继续往左。", demo: { alg: "R U R' U", base: undo("R U2 R'"), mask: "yellow" }, notes: ["上", "左", "下", "还是往左"], done: "前三步和右手公式一样，第四步别往回转。" },
+    { kind: "turn", title: "后半段：上，半圈，下", text: "右层上去，顶层转半圈，右层下来。", demo: { alg: "R U2 R'", mask: "yellow" }, notes: ["上", "顶层转半圈", "下"], done: "顶面全黄，下面两层也都回来了。" },
+    { kind: "turn", title: "连起来做一遍", text: "念着做：上，左，下，左，上，半圈，下。", demo: { alg: S, mask: "yellow" }, notes: S_NOTES, done: "七步，一条公式就能翻好所有的角。" },
+    { kind: "show", title: "数一数：几个角的黄色朝上？", text: "十字不算，只数四个角。这里只有 1 个，加上十字像一条小鱼，这个角就是鱼头。", demo: { alg: "", base: undo(S), mask: "yellow" }, focus: [[0, 2, 2]] },
+    { kind: "quiz", title: "1 个：鱼头放在左前方", text: "现在鱼头在右前方，怎么做？", demo: { alg: `U ${S}`, mask: "yellow" }, focus: [[2, 2, 2]], options: [
+      { text: "直接做公式", alg: S, why: "鱼头没放对，做完还是没有全黄。" },
+      { text: "先转顶层，把鱼头带到左前方，再做公式", alg: `U ${S}`, why: "对。开始之前，鱼头总在左前方。" },
+    ], answer: 1 },
+    { kind: "turn", title: "做完还是一条鱼？", text: "鱼有两种，长得很像。这一种做一遍还是鱼，照样把鱼头放在左前方，再做一遍就好。", demo: { alg: `U2 ${S}`, mask: "yellow" }, focus: [[2, 2, 0]], notes: ["把鱼头转到左前方", ...S_NOTES], done: "还是同样的做法：摆好，做一遍，再看。" },
+    { kind: "turn", title: "1 个都没有：看左前角的侧面", text: "转动顶层，直到左前角的黄色朝着左面。这里已经摆好了，拖动空白处可以从左边看看。", demo: { alg: S, base: undo(S), mask: "yellow" }, focus: [[0, 2, 2]], notes: S_NOTES, done: "出现一条小鱼，接下来就会了。" },
+    { kind: "turn", title: "有 2 个：左前角的黄色朝着你", text: "转动顶层，直到左前角的黄色朝着前面，也就是朝着你。这里已经摆好了。", demo: { alg: S, base: undo(`${S} U2 ${S}`), mask: "yellow" }, focus: [[0, 2, 2]], notes: S_NOTES, done: "又变成了小鱼。不管哪种开头，最多三遍。" },
+    { kind: "quiz", title: "左前角该怎么摆？", text: "数一数，现在 1 个朝上的黄角都没有。左前角的黄色应该朝哪边？", demo: { alg: "", base: undo(`${S} ${S}`), mask: "yellow" }, focus: [[0, 2, 2]], options: [
+      { text: "朝左面", why: "对。没有朝左，有 2 个朝前，有 1 个就让它自己在左前方。" },
+      { text: "朝前面", why: "朝前面是有 2 个黄角时的摆法。1 个都没有时，要朝左面。" },
+    ], answer: 0 },
+    { kind: "turn", title: "不看箭头，做一遍", text: "上，左，下，左，上，半圈，下。", demo: { alg: S, mask: "yellow" }, focus: [[0, 2, 2]], arrows: false, done: "这条公式以后提速也会一直用。" },
+    { kind: "practice", title: "自己翻三次黄色顶面", text: "", demo: solved, rounds: [{ type: "solve", stage: 5, left: 1 }, { type: "solve", stage: 5, left: 2 }, { type: "solve", stage: 5, left: 2 }] },
+  ],
+
+  "3x3/top-corners": [
+    { kind: "show", title: "目标：四个顶角回到自己的位置", text: "顶面已经全黄，只是侧面还对不上。这一课先换角，下一课再换棱。", demo: { alg: "", base: undo(TE) } },
+    { kind: "show", title: "找一双眼睛", text: "看一面最上面那排，左右两个角颜色相同，就像一双眼睛。正在闪的两个角，朝着你的都是橙色。", demo: { alg: "", base: `${undo(TC)} U2` }, focus: [[0, 2, 2], [2, 2, 2]] },
+    { kind: "show", title: "把眼睛放到背面", text: "公式会把另外三个角轮流换位，背面这双眼睛最后还是一双。开始前先把它们转到背面。", demo: { alg: "U2", base: undo(TC) }, focus: [[0, 2, 2], [2, 2, 2]] },
+    { kind: "turn", title: "第一段：右下，前，右下，后半圈", text: "这条公式有九步，分两段学。先做前四步。", demo: { alg: "R' F R' B2", base: undo("R F' R' B2 R2") }, notes: TC_NOTES.slice(0, 4), done: "看着乱了，没关系，后面会回来。" },
+    { kind: "turn", title: "第二段：反着来，再收尾", text: "右层和前层往回走，后面再转半圈，最后右层转半圈。", demo: { alg: "R F' R' B2 R2" }, notes: TC_NOTES.slice(4), done: "全都回来了，三个角也换好了。" },
+    { kind: "turn", title: "连起来做一遍", text: "眼睛已经在背面了。注意 `B2` 是背后那一层。", demo: { alg: TC }, notes: TC_NOTES, done: "每一面顶上的两个角，颜色都一样了。" },
+    { kind: "quiz", title: "眼睛在右面，怎么办？", text: "正在闪的两个角，朝右的一格颜色相同。", demo: { alg: `U' ${TC}` }, focus: [[2, 2, 0], [2, 2, 2]], options: [
+      { text: "直接做公式", alg: TC, why: "眼睛不在背面，做完还是没有全部归位。" },
+      { text: "先转顶层，把眼睛带到背面，再做公式", alg: `U' ${TC}`, why: "对。先找眼睛，再放到背面。" },
+    ], answer: 1 },
+    { kind: "turn", title: "哪一面都没有眼睛", text: "拖动空白处转一圈，四面都没有。那就随便拿，先做一遍公式，眼睛就会出现。", demo: { alg: TC, base: undo(`U ${TC}`) }, notes: TC_NOTES, done: "出现了一双眼睛。把它转到背面，再做一遍就好。" },
+    { kind: "turn", title: "不看箭头，做一遍", text: "九步有点长，忘了就点“给我提示”。", demo: { alg: TC }, focus: [[0, 2, 0], [2, 2, 0]], arrows: false, done: "最难记的一条，你已经做出来了。" },
+    { kind: "practice", title: "自己换三次顶角", text: "", demo: solved, rounds: [{ type: "solve", stage: 6, left: 1 }, { type: "solve", stage: 6, left: 1 }, { type: "solve", stage: 6, left: 2 }] },
+  ],
+
+  "3x3/top-edges": [
+    { kind: "show", title: "最后一步：换好顶层的棱", text: "角都到位了，只剩顶层几块棱互相站错了位置。换好它们，整颗魔方就复原了。", demo: { alg: "", base: undo(TE) } },
+    { kind: "show", title: "找三格同色的一排", text: "看每一面最上面那排。正在闪的这一排，三格都是蓝色，说明中间这块棱已经在对的位置。", demo: { alg: "", base: `${undo(TE)} U2` }, focus: [[0, 2, 2], [1, 2, 2], [2, 2, 2]] },
+    { kind: "show", title: "把这一排放到背面", text: "公式只轮换另外三块棱，背面那块不动。所以开始前，先把同色的一排转到背面。", demo: { alg: "U2", base: undo(TE) }, focus: [[0, 2, 2], [1, 2, 2], [2, 2, 2]] },
+    { kind: "turn", title: "第一段：上，右，上，左", text: "这条公式只用右层和顶层，分三段学。", demo: { alg: "R U' R U", base: undo("R U R U' R' U' R2") }, notes: TE_NOTES.slice(0, 4), done: "右层一直往上，顶层先右后左。" },
+    { kind: "turn", title: "第二段：上，左，上，右", text: "右层还是往上，顶层这次先左后右。", demo: { alg: "R U R U'", base: undo("R' U' R2") }, notes: TE_NOTES.slice(4, 8), done: "只剩三步了。" },
+    { kind: "turn", title: "第三段：下，右，半圈", text: "右层终于往下，顶层往右，最后右层转半圈收尾。", demo: { alg: "R' U' R2" }, notes: TE_NOTES.slice(8), done: "复原了！" },
+    { kind: "turn", title: "连起来做一遍", text: "同色的一排已经在背面了。慢慢来，一段一段地做。", demo: { alg: TE }, notes: TE_NOTES, done: "三块棱各自回家，整颗魔方复原。" },
+    { kind: "quiz", title: "同色的一排在右面，怎么办？", text: "正在闪的这一排，朝右的三格颜色都一样。", demo: { alg: `U' ${TE}` }, focus: [[2, 2, 0], [2, 2, 1], [2, 2, 2]], options: [
+      { text: "直接做公式", alg: TE, why: "这样会把已经对的那块棱也换走。" },
+      { text: "先转顶层，把这一排带到背面，再做公式", alg: `U' ${TE}`, why: "对。已经好的那排放到背面，就不会被动到。" },
+    ], answer: 1 },
+    { kind: "turn", title: "哪一面都没有同色的一排", text: "拖动空白处看一圈，四面都没有。那就随便拿，先做一遍公式，它就会出现。", demo: { alg: TE, base: undo(`U ${TE}`) }, notes: TE_NOTES, done: "有一面三格同色了。把它转到背面，再做一遍。" },
+    { kind: "turn", title: "最后，把顶层转正", text: "每一面顶上都是三格同色，只是和下面错开了。转一下顶层就对齐。", demo: { alg: "U'" }, done: "六面全部同色，复原了！" },
+    { kind: "turn", title: "不看箭头，做一遍", text: "上右上左，上左上右，下右半圈。", demo: { alg: TE }, focus: [[0, 2, 0], [1, 2, 0], [2, 2, 0]], arrows: false, done: "整套方法的最后一条公式，也记住了。" },
+    { kind: "practice", title: "亲手复原三次", text: "", demo: solved, rounds: [{ type: "solve", stage: 7, left: 1 }, { type: "solve", stage: 7, left: 1 }, { type: "solve", stage: 7, left: 2 }] },
   ],
 };

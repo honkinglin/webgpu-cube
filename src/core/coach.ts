@@ -294,9 +294,26 @@ export function stageOf(s: CubeState, fullFlower = false): number {
   return h.done ? stagesFor(s.n).length : h.stage;
 }
 
-/** 前三个阶段里还差几块没放好。小花要求四瓣都朝上 */
+/** 三阶最后四个阶段各自反复使用的公式和完成条件 */
+const TOP_STAGES: Record<number, { alg: string; goal: (c: Ctx) => boolean }> = {
+  4: { alg: ALG.yellowCross, goal: yellowCross },
+  5: { alg: ALG.sune, goal: yellowFace },
+  6: { alg: ALG.corners, goal: topCorners },
+  7: { alg: ALG.edges, goal: upToAuf(allSolved) },
+};
+/** 三阶每个阶段会用到的公式 */
+export const stageAlgs = (stage: number): string[] =>
+  stage === 2 ? [ALG.trigger] : stage === 3 ? [ALG.midRight, ALG.midLeft] : TOP_STAGES[stage] ? [TOP_STAGES[stage].alg] : [];
+
+/**
+ * 三阶某个阶段还差多少：前四个阶段是没放好的块数（小花要求四瓣都朝上），
+ * 之后的阶段是公式还要做几遍。公式做到一半时没有意义，要用做之前的状态来算。
+ */
 export function remaining(s: CubeState, stage: number): number {
   const { ctx } = orient(s);
+  const top = TOP_STAGES[stage];
+  if (top) return top.goal(ctx) ? 0 : repeatAlg(ctx, top.alg, top.goal).times;
+  if (stage === 3) return ctx.edges.filter((q) => !ctx.has(q, YELLOW) && !ctx.solved(q)).length;
   const pieces = (stage < 2 ? ctx.edges : ctx.corners).filter((q) => ctx.has(q, WHITE));
   return pieces.filter((q) => !(stage === 0 ? petal(ctx, q) : ctx.solved(q))).length;
 }
@@ -313,6 +330,23 @@ export function follow(tokens: string[], cursor: number, move: Move, n: number):
   const next = [...tokens];
   next[cursor] = moveToToken({ ...want, turns: rest }, n);
   return { tokens: next, cursor };
+}
+
+/** 同 follow，但只有半圈可以分两下转；90° 的转反了算转错 */
+export function followStrict(tokens: string[], cursor: number, move: Move, n: number) {
+  const next = follow(tokens, cursor, move, n);
+  return next && next.cursor === cursor && Math.abs(parseToken(tokens[cursor], n).turns) !== 2 ? null : next;
+}
+
+/** 从 tokens 开头开始，已经转过的 moves 走到了哪里；对不上或已经做完时返回 null */
+export function followAll(tokens: string[], moves: Move[], n: number): { tokens: string[]; cursor: number } | null {
+  let at = { tokens, cursor: 0 };
+  for (const m of moves) {
+    const next = at.cursor < at.tokens.length ? followStrict(at.tokens, at.cursor, m, n) : null;
+    if (!next) return null;
+    at = next;
+  }
+  return at.cursor < at.tokens.length ? at : null;
 }
 
 /**
