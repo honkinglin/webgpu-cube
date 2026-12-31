@@ -35,6 +35,7 @@ There is nothing to install and no account. It's free, works offline after the f
 - **Algorithm library** with all 41 F2L, 57 OLL and 21 PLL cases, plus special cases for big cubes.
 - **Random drill** that starts with three cases, adds more as you learn them, and brings them back for review after 1, 3, 7, 14 and 30 days.
 - **Two-step method**: 16 algorithms that finish any 3×3 top layer.
+- **Whole top layer**: solve it in one go and see how long you spent looking and turning in each step.
 
 ### Play
 

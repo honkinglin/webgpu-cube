@@ -102,6 +102,7 @@ function Finish({ guide }: { guide: Guide }) {
       <div class="guide-nav">
         {learned && next && <a class="button" href={`#/learn/${next.lesson.id}`}>{t("下一课：{title}", { title: t(next.lesson.title) })}</a>}
         {learned && guide.id in DRILL_AFTER && <a class="button quiet" href={`#/drill/${DRILL_AFTER[guide.id]}`}>{t("随机练习这几种")}</a>}
+        {learned && guide.id === "cfop/pll" && <a class="button quiet" href="#/drill/top">{t("把顶层连起来练")}</a>}
         {!learned && <button type="button" class="button" onClick={() => guide.go(guide.steps.length - 1)}>{t("去练习")}</button>}
         <button type="button" class="button quiet" onClick={() => guide.go(0)}>{t("从头再看一遍")}</button>
       </div>

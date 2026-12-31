@@ -229,6 +229,18 @@ main { height: 100%; --side: 25rem; }
 .drill-top { min-width: min(100%, 16rem); text-align: center; }
 .drill-done { display: grid; gap: .25rem; }
 .drill-due { justify-self: start; }
+.splits { display: grid; gap: .5rem; list-style: none; padding: 0; margin: 0; }
+.splits li { padding: .4rem .75rem; border-radius: .6rem; background: var(--wash); }
+.splits .now { box-shadow: inset 0 0 0 2px var(--yellow); }
+.split-head { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
+.split-bar { display: flex; gap: 2px; height: .5rem; margin: .3rem 0 .2rem; }
+.split-bar i { min-width: 2px; border-radius: 0 .2rem .2rem 0; background: var(--chart-dot); }
+.split-bar .look { border-radius: 0; background: var(--ink); }
+.top-skip { justify-self: start; }
+.trend { width: 100%; max-width: 34rem; border-collapse: collapse; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.trend th, .trend td { padding: .35rem .5rem .35rem 0; text-align: left; font-weight: 400; border-bottom: 1px solid var(--raise); }
+.trend thead th { color: var(--ink-soft); font-size: .875rem; }
+.trend tbody th { font-weight: 600; }
 .drill-groups { display: flex; flex-wrap: wrap; gap: .35rem; }
 .drill-groups a { padding: .3rem .7rem; border-radius: .5rem; font-size: .9375rem; text-decoration: none; background: var(--wash); }
 .drill-groups small { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
@@ -482,6 +494,13 @@ main { height: 100%; --side: 25rem; }
   .drill .scan-head { order: 1; }
   .drill .panel-block { order: 2; }
   .drill > .link { order: 3; }
+  .drill > .top-skip { order: 0; }
+  /* 三组按键并排时收紧一点，最窄的手机也放得下 */
+  .view-drill .row:has(.spins):has(.layers) button { padding-inline: .3rem; font-size: .875rem; white-space: nowrap; }
+  /* 做的时候四步排成一行，按钮不用往下翻 */
+  .splits.live { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .35rem; font-size: .9375rem; }
+  .splits.live li { padding: .35rem .25rem; }
+  .splits.live .split-head { display: grid; justify-content: center; justify-items: center; gap: 0; text-align: center; line-height: 1.3; }
 }
 @media (max-width: 860px) and (max-height: 760px) {
   .view-drill .stage-host { height: 27svh; }
@@ -496,6 +515,8 @@ main { height: 100%; --side: 25rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (max-width: 480px) {
+  .drill .scan-head .tray { max-width: 100%; }
+  .drill .scan-head .tray a { padding-inline: .5rem; font-size: .875rem; white-space: nowrap; }
   .brand { font-size: 0; gap: 0; }
   .site-head { gap: .25rem; }
 }

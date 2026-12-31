@@ -16,7 +16,7 @@ const STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200, 3600, 7200, 21
 const clock = (s: number) => (s % 1 ? s.toFixed(1) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
 
 /** 每次用时是小方块，五次平均是线 */
-function Chart({ list }: { list: Solve[] }) {
+export function Chart({ list }: { list: Solve[] }) {
   const all = list.filter(counts);
   const from = Math.max(0, all.length - SHOWN);
   const points = all.slice(from).map((s, i) => ({ solve: s, avg: average(all.slice(0, from + i + 1), 5) }));

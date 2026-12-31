@@ -5,6 +5,7 @@ import type { AlgCase, AlgGroup } from "../content/algs";
 import { CASES, DRILLS, DRILL_SETS, drillDone, drillState, maskOf, type DrillSet } from "../content/drill";
 import { dayOf } from "../core/daily";
 import { INTERVALS, isDue, isKnown, practiced, type Skill } from "../core/review";
+import { STEP_GROUPS } from "../content/top";
 import { learnHold } from "../content/practice";
 import { msg, t } from "../i18n/t";
 import { sound } from "./sound";
@@ -80,6 +81,7 @@ export class Drill extends Store {
 
   attach(stage: Stage) {
     this.stage = stage;
+    this.skills = readLocal("drill", this.skills);
     stage.onMove = (m) => this.onMove(m);
     stage.onTap = null;
     this.next();
@@ -98,7 +100,7 @@ export class Drill extends Store {
   open(set: DrillSet, group: string) {
     const changed = set !== this.set;
     this.set = set;
-    const next = group === REVIEW.id ? REVIEW : this.groups.find((g) => g.id === group) ?? this.groups[0];
+    const next = group === REVIEW.id ? REVIEW : [...this.groups, ...(STEP_GROUPS[set] ?? [])].find((g) => g.id === group) ?? this.groups[0];
     if (!changed && next.id === this.group.id) return;
     this.group = next;
     if (this.stage) this.next();
@@ -220,14 +222,20 @@ export class Drill extends Store {
     this.elapsed = performance.now() - this.startedAt;
     this.phase = "done";
     this.tokens = null;
-    // 另一个标签页可能也在练
-    this.skills = readLocal("drill", this.skills);
-    const before = this.skill(this.item.id), after = practiced(before, this.helped, this.elapsed, this.today);
+    const { before, after } = this.grade(this.item.id, this.helped, this.elapsed);
     this.record = !this.helped && before.best !== undefined && this.elapsed < before.best;
     this.nextIn = after.due !== undefined && after.due !== before.due ? INTERVALS[after.level!] : null;
-    this.skills = { ...this.skills, [this.item.id]: after };
-    writeLocal("drill", this.skills);
     sound.right();
     this.refresh();
+  }
+
+  /** 记下一次练习，连练顶层时也用 */
+  grade(id: string, helped: boolean, ms: number) {
+    // 另一个标签页可能也在练
+    this.skills = readLocal("drill", this.skills);
+    const before = this.skill(id), after = practiced(before, helped, ms, this.today);
+    this.skills = { ...this.skills, [id]: after };
+    writeLocal("drill", this.skills);
+    return { before, after };
   }
 }

@@ -25,7 +25,15 @@ export function turnKey(e: KeyboardEvent, extra: { wide?: boolean; slice?: boole
   return "XYZ".includes(k) ? k.toLowerCase() + prime : extra.slice && k === "M" ? k + prime : "";
 }
 
-function Clock({ drill }: { drill: Drill }) {
+/** 前两层、OLL、PLL 各练各的，最后一个连起来练 */
+export const SetTabs = ({ current }: { current?: DrillSet | "top" }) => (
+  <nav class="tray" aria-label={t("公式分类")}>
+    {SETS.map(([k, name]) => <a key={k} href={`#/drill/${k}`} aria-current={k === current ? "page" : undefined}>{t(name)}</a>)}
+    <a href="#/drill/top" aria-current={current === "top" ? "page" : undefined}>{t("连起来")}</a>
+  </nav>
+);
+
+export function Clock({ drill }: { drill: { phase: string; time: number } }) {
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const running = drill.phase === "running";
   useEffect(() => {
@@ -104,9 +112,7 @@ export function DrillPanel({ drill }: { drill: Drill }) {
     <div class="panel-body guide drill">
       <div class="scan-head">
         <h1>{reviewing ? t("今天要复习") : t("公式练习")}</h1>
-        <nav class="tray" aria-label={t("公式分类")}>
-          {SETS.map(([k, name]) => <a key={k} href={`#/drill/${k}`} aria-current={k === drill.set && !reviewing ? "page" : undefined}>{t(name)}</a>)}
-        </nav>
+        <SetTabs current={reviewing ? undefined : drill.set} />
       </div>
       <div class="guide-body">
         <Status drill={drill} />
@@ -125,7 +131,7 @@ export function DrillPanel({ drill }: { drill: Drill }) {
       {!reviewing && <section class="panel-block">
         <h2>{t("练哪些")}</h2>
         <nav class="drill-groups" aria-label={t("练哪些")}>
-          {groups.map((g) => (
+          {(groups.some((g) => g.id === group.id) ? groups : [group, ...groups]).map((g) => (
             <a key={g.id} href={`#/drill/${drill.set}/${g.id}`} aria-current={g.id === group.id ? "page" : undefined}>
               {t(g.name)} <small>{drill.known(g)}/{g.items.length}</small>
             </a>
