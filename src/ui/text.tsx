@@ -1,3 +1,4 @@
+import { i18n } from "../i18n";
 import { t } from "../i18n/t";
 import { Fragment } from "preact";
 import { useEffect, useRef } from "preact/hooks";
@@ -37,6 +38,9 @@ export function Tokens({ tokens, index, onPick }: { tokens: string[]; index: num
 export const AlgText = ({ alg }: { alg: string }) => (
   <span class="alg-text">{tokenize(alg).map((x, i) => <Fragment key={i}><span>{x}</span>{" "}</Fragment>)}</span>
 );
+
+/** 日期跟随当前语言 */
+export const formatDate = (d: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(i18n.lang === "zh" ? "zh-CN" : "en", options).format(d);
 
 export function formatTime(ms: number) {
   const cs = Math.floor(ms / 10);

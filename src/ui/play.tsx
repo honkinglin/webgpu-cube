@@ -3,11 +3,14 @@ import { useEffect, useReducer, useState } from "preact/hooks";
 import { COLOR_NAMES, type CubeState, type Vec3 } from "../core/cube";
 import { describeToken } from "../core/notation";
 import { stagesFor } from "../core/coach";
+import type { Daily } from "../stage/daily";
+import { records } from "../stage/records";
 import { ORDERS, type Session } from "../stage/session";
 import { STICKER_HEX } from "../stage/palette";
 import { useStore } from "../stage/store";
 import { ProgressCube } from "./progress";
-import { Tokens, formatTime } from "./text";
+import { RecordsBlock } from "./records";
+import { Tokens, formatDate, formatTime } from "./text";
 
 function Timer({ session }: { session: Session }) {
   const [, tick] = useReducer((n: number) => n + 1, 0);
@@ -19,7 +22,8 @@ function Timer({ session }: { session: Session }) {
     loop();
     return () => cancelAnimationFrame(id);
   }, [running]);
-  const best = session.best[session.order];
+  useStore(records);
+  const best = records.best(session.order);
   return (
     <div class="timer">
       <output class="timer-value" aria-label={t("用时")}>{formatTime(session.time)}</output>
@@ -36,7 +40,7 @@ const FACES = [
 ];
 
 /** 能用贴纸按键来转的对象：练习和跟转课程共用 */
-export interface Turnable { order: number; state: CubeState; busy: boolean; input(token: string): void;
+export interface Turnable { order: number; state: CubeState; busy: boolean; sealed?: boolean; input(token: string): void;
   /** 接下来该按的键，会高亮 */
   expected?: string;
   /** 用不到整体转动时可以不显示 */
@@ -44,7 +48,7 @@ export interface Turnable { order: number; state: CubeState; busy: boolean; inpu
 
 export function Keypad({ session }: { session: Turnable }) {
   const [depth, setDepth] = useState(1);
-  const n = session.order;
+  const n = session.order, off = session.busy || session.sealed;
   const depths = Math.floor(n / 2);
   const layer = Math.min(depth, depths);
   // 奇数阶用当前中心的颜色给按键上色，整体转动后颜色也跟着变
@@ -56,12 +60,12 @@ export function Keypad({ session }: { session: Turnable }) {
     return session.state.colorAt(p, face);
   };
   return (
-    <div class="keypad-wrap">
+    <div class={session.sealed ? "keypad-wrap sealed" : "keypad-wrap"}>
       <div class="row">
       {session.rotations !== false && <div class="depths tray" role="group" aria-label={t("整体转动")}>
         <span>{t("整体转")}</span>
         {["x", "x'", "y", "y'", "z", "z'"].map((r) => (
-          <button type="button" key={r} class={r === session.expected ? "wanted" : undefined} disabled={session.busy} title={describeToken(r)} aria-label={`${r}, ${describeToken(r)}`} onClick={() => session.input(r)}>{r}</button>
+          <button type="button" key={r} class={r === session.expected ? "wanted" : undefined} disabled={off} title={describeToken(r)} aria-label={`${r}, ${describeToken(r)}`} onClick={() => session.input(r)}>{r}</button>
         ))}
       </div>}
       {depths > 1 && (
@@ -79,7 +83,7 @@ export function Keypad({ session }: { session: Turnable }) {
           const c = colorOf(face);
           return (
             <button
-              type="button" key={token} class={token === session.expected ? "sticker-key wanted" : "sticker-key"} disabled={session.busy}
+              type="button" key={token} class={token === session.expected ? "sticker-key wanted" : "sticker-key"} disabled={off}
               style={{ "--sticker": c === null ? "#fff" : STICKER_HEX[c], "--on-sticker": c !== null && [0, 4, 5].includes(c) ? "#fff" : "#16181d" }}
               title={describeToken(token)}
               aria-label={`${token}, ${describeToken(token)}${c === null ? "" : `, ${t("{color}色中心", { color: t(COLOR_NAMES[c]) })}`}`}
@@ -92,7 +96,8 @@ export function Keypad({ session }: { session: Turnable }) {
   );
 }
 
-function Coach({ session }: { session: Session }) {
+/** full：可以让教练一路演示到复原 */
+export function Coach({ session, full = true }: { session: Session; full?: boolean }) {
   const stages = stagesFor(session.order);
   if (!session.canCoach)
     return (
@@ -137,7 +142,7 @@ function Coach({ session }: { session: Session }) {
               ? <button type="button" class="button" onClick={() => session.stopDemo()}>{t("停下")}</button>
               : <>
                   <button type="button" class="button" onClick={() => void session.demonstrate()}>{t("演示这一步")}</button>
-                  <button type="button" class="button quiet" onClick={() => void session.demonstrate(true)}>{t("一直演示到复原")}</button>
+                  {full && <button type="button" class="button quiet" onClick={() => void session.demonstrate(true)}>{t("一直演示到复原")}</button>}
                 </>}
             <a class="link" href={`#/learn/${stages[hint.stage].lesson}`}>{t("看这一课")}</a>
           </div>
@@ -148,20 +153,20 @@ function Coach({ session }: { session: Session }) {
   );
 }
 
-export function PlayDeck({ session }: { session: Session }) {
+export function PlayDeck({ session, daily }: { session: Session; daily?: Daily }) {
   useStore(session);
   return (
     <>
       <div class="deck-top">
-        <div class="orders tray" role="group" aria-label={t("魔方阶数")}>
+        {daily ? <strong class="daily-date">{formatDate(new Date(`${daily.day}T00:00`), { month: "long", day: "numeric" })}</strong> : <div class="orders tray" role="group" aria-label={t("魔方阶数")}>
           {ORDERS.map((n) => (
             <button type="button" key={n} aria-pressed={n === session.order} aria-label={t("{n} 阶", { n })} disabled={session.busy}
               onClick={() => session.setOrder(n)}>{n}</button>
           ))}
           <span>{t("阶")}</span>
-        </div>
+        </div>}
         <Timer session={session} />
-        <button type="button" class="button small narrow-only" disabled={session.busy} onClick={() => void session.scramble()}>{session.busy ? t("正在打乱") : t("打乱")}</button>
+        {(!daily || daily.sealed || daily.result) && <button type="button" class={daily?.result ? "button quiet small narrow-only" : "button small narrow-only"} disabled={session.busy} onClick={() => void session.scramble()}>{session.busy ? t("正在打乱") : !daily ? t("打乱") : daily.result ? t("再拧一遍") : t("开始")}</button>}
       </div>
       <div class="deck-bottom">
         {session.hint && !session.hint.done && (
@@ -176,8 +181,8 @@ export function PlayDeck({ session }: { session: Session }) {
   );
 }
 
-export function PlayPanel({ session }: { session: Session }) {
-  useStore(session);
+/** 键盘转动、撤销和重做 */
+export function useTurnKeys(session: Session) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.target instanceof HTMLInputElement) return;
@@ -195,6 +200,11 @@ export function PlayPanel({ session }: { session: Session }) {
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [session]);
+}
+
+export function PlayPanel({ session, daily }: { session: Session; daily: Daily }) {
+  useStore(session);
+  useTurnKeys(session);
 
   return (
     <div class="panel-body">
@@ -209,6 +219,12 @@ export function PlayPanel({ session }: { session: Session }) {
         <p class="note">{session.timer === "ready" ? t("准备好了，转第一下就开始计时。") : t("打乱后，从你转的第一下开始计时。")}</p>
       </section>
       <Coach session={session} />
+      {!session.coaching && <RecordsBlock order={session.order} />}
+      {!session.coaching && <section class="panel-block">
+        <h2>{t("每日挑战")}</h2>
+        <p>{daily.doneToday ? t("今天的已经拧完了，连续 {n} 天。", { n: daily.streak }) : t("今天的三阶打乱还没拧，同一天所有人都一样。")}</p>
+        <a class="button quiet" href="#/daily">{daily.doneToday ? t("看日历") : t("去拧今天的")}</a>
+      </section>}
       {!session.coaching && <section class="panel-block">
         <h2>{t("手上有一颗打乱的魔方？")}</h2>
         <p>{t("把它的颜色点进来，教练会一步步带你复原它。")}</p>

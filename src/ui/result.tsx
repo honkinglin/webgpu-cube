@@ -1,9 +1,11 @@
 import { t } from "../i18n/t";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { STICKER_HEX } from "../stage/palette";
+import type { Daily } from "../stage/daily";
 import type { Session } from "../stage/session";
 import { sound } from "../stage/sound";
 import { useStore } from "../stage/store";
+import { helpText } from "./records";
 import { formatTime } from "./text";
 
 /** 贴纸形状的彩纸，落完自动停 */
@@ -48,7 +50,7 @@ export function Confetti() {
   return <canvas class="confetti" ref={ref} aria-hidden="true" />;
 }
 
-export function Result({ session, onWin }: { session: Session; onWin: () => void }) {
+export function Result({ session, daily, onWin }: { session: Session; daily?: Daily; onWin: () => void }) {
   useStore(session);
   const done = session.timer === "done";
   const [open, setOpen] = useState(false);
@@ -60,22 +62,23 @@ export function Result({ session, onWin }: { session: Session; onWin: () => void
     was.current = done;
   }, [done]);
   if (!open) return null;
-  const badges = [t("{n} 阶复原", { n: session.order }), ...(session.assisted ? [] : [t("没用演示")]), ...(session.newBest ? [t("新的最佳成绩")] : [])];
+  const badges = [daily?.first ? t("今天的挑战完成了") : t("{n} 阶复原", { n: session.order }), ...(session.help === 2 ? [] : [session.help ? helpText(session.help) : t("全靠自己")]), ...(daily?.first ? [t("连续 {n} 天", { n: daily.streak })] : []), ...(session.newBest ? [t("新的最佳成绩")] : [])];
   return (
     <>
       <Confetti />
       <section class="result" role="status">
         <div class="result-head">
-          <h2>{session.assisted ? t("复原了") : t("漂亮，复原了")}</h2>
+          <h2>{session.help === 2 ? t("复原了") : t("漂亮，复原了")}</h2>
           <dl class="result-stats">
             <div><dt>{t("用时")}</dt><dd>{formatTime(session.elapsed)}</dd></div>
             <div><dt>{t("步数")}</dt><dd>{session.moveCount}</dd></div>
           </dl>
         </div>
         <ul class="badges">{badges.map((b) => <li key={b}>{b}</li>)}</ul>
-        {session.assisted && <p class="note">{t("用过教练演示，这次不计入最佳成绩。")}</p>}
+        {daily && !daily.first && <p class="note">{t("这次是重练，今天的成绩不变。")}</p>}
+        {session.help === 2 && <p class="note">{t("用过教练演示，这次不计入最佳成绩。")}</p>}
         <div class="row">
-          <button type="button" class="button" onClick={() => void session.scramble()}>{t("再来一把")}</button>
+          <button type="button" class={daily ? "button quiet" : "button"} onClick={() => void session.scramble()}>{daily ? t("再拧一遍") : t("再来一把")}</button>
           <button type="button" class="button quiet" onClick={() => setOpen(false)}>{t("关闭")}</button>
         </div>
       </section>

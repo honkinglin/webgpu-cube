@@ -9,6 +9,8 @@ Play it at <https://webgpu-cube.vercel.app>
 ## What's inside
 
 - **Play**: 2×2 to 10×10. Turn by dragging, with on-screen keys or with the keyboard. Scramble, undo, redo, timer and best times. Progress is saved on your device.
+- **Daily challenge**: one 3×3 scramble a day, the same for everyone. Each day you solve adds a sticker to the calendar.
+- **Solve history**: every solve is kept with its time, moves and scramble. See averages of 5 and 12, chart your progress and replay any scramble. Stored only in your browser.
 - **Coach** (2×2 and 3×3): reads your cube as it is now, gives you one small step at a time and tells you why. Follow it and it moves on by itself. Turn something else and it gives a new hint for the new position.
 - **Graduation** (2×2 and 3×3): solve a fully scrambled cube from start to finish and ask for a hint only when you're stuck. Afterward it shows which step took the most hints and which lesson to review.
 - **Solve your own cube** (2×2 and 3×3): enter the colors of a real cube. The site checks them, points at the piece you got wrong, then walks you through the solve one turn at a time.

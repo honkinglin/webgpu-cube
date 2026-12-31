@@ -1,6 +1,7 @@
 import { msg, t } from "../i18n/t";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { GUIDES } from "../content/guides";
+import { Daily } from "../stage/daily";
 import { Exam } from "../stage/exam";
 import { Guide } from "../stage/guide";
 import { Player } from "../stage/player";
@@ -11,28 +12,32 @@ import { sound } from "../stage/sound";
 import { useStore } from "../stage/store";
 import { AlgsPanel } from "./algs";
 import { LearnPanel } from "./learn";
+import { DailyPanel } from "./daily";
 import { ExamDeck, ExamPanel } from "./exam";
 import { GuideDeck, GuidePanel } from "./guide";
 import { Attract, Home } from "./home";
 import { PlayDeck, PlayPanel } from "./play";
 import { ScanDeck, ScanPanel } from "./scan";
 import { PlayerDeck } from "./player";
+import { RecordsPanel } from "./records";
 import { Result } from "./result";
 import { i18n } from "../i18n";
 import { theme } from "./theme";
 
 const stage = new Stage();
 const session = new Session();
+const daily = new Daily();
 const player = new Player();
 const guide = new Guide();
 const scan = new Scan();
 const exam = new Exam();
 const attract = new Attract();
 
-type View = "home" | "play" | "solve" | "graduate" | "learn" | "algs";
+const VIEWS = ["play", "daily", "solve", "graduate", "learn", "algs"] as const;
+type View = "home" | (typeof VIEWS)[number];
 function readRoute(): { view: View; rest: string } {
   const [, view, ...rest] = location.hash.split("/");
-  return { view: view === "learn" || view === "algs" || view === "play" || view === "solve" || view === "graduate" ? view : "home", rest: rest.join("/") };
+  return { view: VIEWS.find((v) => v === view) ?? "home", rest: rest.join("/") };
 }
 
 const NAV: [View, string, string][] = [["play", msg("练习"), "#/play"], ["learn", msg("教程"), "#/learn/basics/pieces"], ["algs", msg("公式"), "#/algs/f2l"]];
@@ -75,10 +80,13 @@ export function App() {
   const host = useRef<HTMLDivElement>(null);
   const lastLesson = useRef("basics/pieces");
   useStore(session);
+  useStore(daily);
   useStore(theme);
   useStore(i18n);
   useStore(scan);
   const playing = route.view === "play";
+  const today = route.view === "daily";
+  const history = playing && route.rest === "history";
   const home = route.view === "home";
   const solving = route.view === "solve";
   const testing = route.view === "graduate";
@@ -102,12 +110,12 @@ export function App() {
   useLayoutEffect(() => { if (testing) exam.setOrder(route.rest === "2" ? 2 : 3); }, [route]);
   // 练习和演示共用一个舞台，切换页面时交接（要早于子组件的 useEffect）
   useLayoutEffect(() => {
-    const owner = home ? attract : playing ? session : solving ? scan : testing ? exam : guided ? guide : player;
+    const owner = home ? attract : playing ? session : today ? daily : solving ? scan : testing ? exam : guided ? guide : player;
     stage.resetView();
     owner.attach(stage);
     return () => owner.detach();
-  }, [home, playing, solving, testing, guided]);
-  useEffect(() => stage.showLabels(!home && (!playing || session.coaching) && (!solving || !!scan.state)), [home, playing, solving, session.coaching, scan.state]);
+  }, [home, playing, today, solving, testing, guided]);
+  useEffect(() => stage.showLabels(!home && (!playing || session.coaching) && (!today || daily.coaching) && (!solving || !!scan.state)), [home, playing, today, solving, session.coaching, daily.coaching, scan.state]);
   useEffect(() => stage.localize(), [i18n.lang]);
   useEffect(() => stage.setScene(theme.current), [theme.current]);
   useEffect(() => {
@@ -117,7 +125,7 @@ export function App() {
   }, [route]);
 
   return (
-    <div class={`app view-${route.view}${guided || testing ? " guided" : ""}`}>
+    <div class={`app view-${route.view}${guided || testing ? " guided" : ""}${history ? " history" : ""}`}>
       <header class="site-head">
         <a class="brand" href="#/" aria-label={t("拧一下，首页")}>
           <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -132,7 +140,7 @@ export function App() {
         </a>
         <nav class="tray" aria-label={t("主导航")}>
           {NAV.map(([view, name, href]) => (
-            <a key={view} href={view === "learn" ? `#/learn/${lastLesson.current}` : href} aria-current={route.view === view || (solving && view === "play") || (testing && view === "learn") ? "page" : undefined}>{t(name)}</a>
+            <a key={view} href={view === "learn" ? `#/learn/${lastLesson.current}` : href} aria-current={route.view === view || ((solving || today) && view === "play") || (testing && view === "learn") ? "page" : undefined}>{t(name)}</a>
           ))}
         </nav>
         <Tools />
@@ -143,11 +151,13 @@ export function App() {
             {error && <p class="stage-error" role="alert">{t(error)}</p>}
             {backend && !home && <span class="backend" title={t("当前使用的图形接口")}>{backend}</span>}
           </div>
-          {playing && <Result session={session} onWin={() => stage.celebrate()} />}
-          {home ? <Home /> : playing ? <PlayDeck session={session} /> : solving ? <ScanDeck scan={scan} /> : testing ? <ExamDeck exam={exam} /> : guided ? <GuideDeck guide={guide} /> : <PlayerDeck player={player} />}
+          {playing && !history && <Result key="play" session={session} onWin={() => stage.celebrate()} />}
+          {today && <Result key="daily" session={daily} daily={daily} onWin={() => stage.celebrate()} />}
+          {home ? <Home daily={daily} /> : today ? <PlayDeck key="daily" session={daily} daily={daily} /> : playing ? <PlayDeck session={session} /> : solving ? <ScanDeck scan={scan} /> : testing ? <ExamDeck exam={exam} /> : guided ? <GuideDeck guide={guide} /> : <PlayerDeck player={player} />}
         </section>
-        {!home && <aside class="panel" aria-label={t(solving ? msg("复原手上的魔方") : testing ? msg("毕业关") : NAV.find(([v]) => v === route.view)![1])}>
-          {playing && <PlayPanel session={session} />}
+        {!home && <aside class="panel" aria-label={t(solving ? msg("复原手上的魔方") : testing ? msg("毕业关") : today ? msg("每日挑战") : NAV.find(([v]) => v === route.view)![1])}>
+          {playing && (history ? <RecordsPanel session={session} /> : <PlayPanel session={session} daily={daily} />)}
+          {today && <DailyPanel daily={daily} />}
           {solving && <ScanPanel scan={scan} />}
           {testing && <ExamPanel exam={exam} />}
           {guided && <GuidePanel id={lessonId} guide={guide} />}

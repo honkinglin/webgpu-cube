@@ -1,14 +1,19 @@
 import { CubeState, F, R, U, invertMove, isRotation, type Cubie, type Move } from "../core/cube";
 import { follow, nextHint, stagesFor, type Hint } from "../core/coach";
-import { parseAlg, parseToken } from "../core/notation";
+import { moveToToken, parseAlg, parseToken } from "../core/notation";
 import { scramble } from "../core/scramble";
+import { records, type Help, type Solve } from "./records";
 import type { Stage } from "./stage";
 import { Store, readLocal, writeLocal } from "./store";
 
 type Source = "user" | "scramble" | "undo" | "redo" | "demo";
 export type TimerState = "idle" | "ready" | "running" | "done";
 type ActiveHint = Extract<Hint, { done: false }>;
-interface Saved { cubies: Cubie[]; history: Move[]; assisted: boolean }
+interface Saved {
+  cubies: Cubie[]; history: Move[]; help: Help; scrambled: string; timer: TimerState; elapsed: number;
+  /** 旧版本存的 */
+  assisted?: boolean;
+}
 
 export const ORDERS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -22,47 +27,60 @@ export class Session extends Store {
   startedAt = 0;
   elapsed = 0;
   /** 用过教练演示的不计入最佳成绩 */
-  assisted = false;
+  help: Help = 0;
+  /** 眼前这颗是怎么打乱的 */
+  scrambled = "";
   newBest = false;
-  best: Record<string, number> = readLocal("best", {});
   coaching = false;
   hint: Hint | null = null;
   /** 当前提示里已经做完几步 */
   cursor = 0;
   autoplay = false;
 
-  private stage: Stage | null = null;
+  protected stage: Stage | null = null;
   private sources = new WeakMap<Move, Source>();
   private scrambling = 0;
 
-  constructor() {
+  /** slot：单独存一份进度，离开时暂停计时，回来接着计 */
+  constructor(private slot = "") {
     super();
+    if (slot) this.order = 3;
     if (!ORDERS.includes(this.order)) this.order = 3;
     this.restore();
   }
 
-  private restore() {
-    const saved = readLocal<Saved | null>(`cube-${this.order}`, null);
+  private get key() { return `cube-${this.slot || this.order}`; }
+
+  protected restore() {
+    const saved = readLocal<Saved | null>(this.key, null);
     const expected = new CubeState(this.order);
     const ok = saved?.cubies?.length === expected.cubies.length;
     this.state = ok ? new CubeState(this.order, saved.cubies) : expected;
     this.history = ok ? saved.history : [];
-    this.assisted = ok ? saved.assisted : false;
+    this.help = ok ? saved.help ?? (saved.assisted ? 2 : 0) : 0;
+    this.scrambled = ok ? saved.scrambled ?? "" : "";
     this.redoStack = [];
-    // 上次没拧完的不续计时，时间已经不准了
+    // 自由练习上次没拧完的不续计时，时间已经不准了；打乱后还没动过的照常计时
     this.timer = "idle";
     this.elapsed = 0;
+    if (ok && this.slot) {
+      this.timer = saved.timer === "running" ? "ready" : saved.timer;
+      this.elapsed = saved.elapsed;
+    } else if (ok && saved.timer === "ready") this.timer = "ready";
     this.newBest = false;
   }
 
   private save() {
-    const data: Saved = { cubies: this.state.cubies, history: this.history, assisted: this.assisted };
-    writeLocal(`cube-${this.order}`, data);
+    const data: Saved = { cubies: this.state.cubies, history: this.history, help: this.help, scrambled: this.scrambled, timer: this.timer, elapsed: this.time };
+    writeLocal(this.key, { ...data, ...this.extra() });
   }
+  /** 子类要一起存的内容 */
+  protected extra(): object { return {}; }
+  protected onFinish(_solve: Solve) {}
 
   attach(stage: Stage) {
     this.stage = stage;
-    stage.load(this.state);
+    stage.load(this.state, { interactive: !this.sealed });
     stage.onMove = (move, byUser) => this.onMove(move, byUser ? "user" : this.sources.get(move) ?? "user");
     this.refreshHint();
     this.emit();
@@ -74,12 +92,18 @@ export class Session extends Store {
     this.stage.flush();
     this.stage.onMove = null;
     this.stage = null;
+    if (this.slot && this.timer === "running") {
+      this.elapsed = this.time;
+      this.timer = "ready";
+    }
     this.save();
   }
 
   get solved() { return this.state.isSolved(); }
   get canCoach() { return stagesFor(this.order).length > 0; }
   get busy() { return this.scrambling > 0; }
+  /** 还不能转 */
+  get sealed() { return false; }
   /** 统计步数时不算整体转动 */
   get moveCount() { return this.history.filter((m) => !isRotation(m, this.order)).length; }
   get time() { return this.timer === "running" ? performance.now() - this.startedAt : this.elapsed; }
@@ -106,12 +130,13 @@ export class Session extends Store {
 
   /** 界面按键或键盘输入 */
   input(token: string) {
-    if (this.busy) return;
+    if (this.busy || this.sealed) return;
     this.autoplay = false;
     void this.turn(parseToken(token, this.order), "user", 180);
   }
 
-  async scramble() {
+  /** 不传就随机打乱 */
+  async scramble(moves = scramble(this.order)) {
     if (this.busy || !this.stage) return;
     this.autoplay = false;
     this.stage.flush();
@@ -119,12 +144,12 @@ export class Session extends Store {
     this.state = new CubeState(this.order);
     this.history = [];
     this.stage.load(this.state);
-    const moves = scramble(this.order);
+    this.scrambled = moves.map((m) => moveToToken(m, this.order)).join(" ");
     this.scrambling = moves.length;
     this.timer = "idle";
     this.elapsed = 0;
     this.newBest = false;
-    this.assisted = false;
+    this.help = 0;
     this.stage.interactive = false;
     this.stage.setFocus([]);
     this.emit();
@@ -150,7 +175,8 @@ export class Session extends Store {
     this.redoStack = [];
     this.timer = "idle";
     this.elapsed = 0;
-    this.assisted = false;
+    this.help = 0;
+    this.scrambled = "";
     this.newBest = false;
     this.stage?.load(this.state);
     this.save();
@@ -177,11 +203,12 @@ export class Session extends Store {
       else this.redoStack = [];
       this.history.push(move);
     }
-    if (source === "demo") this.assisted = true;
     if (this.timer === "ready" && !isRotation(move, this.order)) {
       this.timer = "running";
-      this.startedAt = performance.now();
+      this.startedAt = performance.now() - this.elapsed;
     }
+    if (source === "demo") this.help = 2;
+    else if (this.coaching && this.timer === "running") this.help = Math.max(this.help, 1) as Help;
     if (this.timer === "running" && this.solved) this.finish();
     else if (this.timer === "done" && !this.solved) this.timer = "idle";
     this.trackHint(move);
@@ -192,12 +219,11 @@ export class Session extends Store {
   private finish() {
     this.elapsed = performance.now() - this.startedAt;
     this.timer = "done";
-    const best = this.best[this.order];
-    this.newBest = !this.assisted && (!best || this.elapsed < best);
-    if (this.newBest) {
-      this.best = { ...this.best, [this.order]: this.elapsed };
-      writeLocal("best", this.best);
-    }
+    const best = records.best(this.order);
+    this.newBest = this.help < 2 && (best === null || this.elapsed < best);
+    const solve: Solve = { at: Date.now(), ms: Math.round(this.elapsed), moves: this.moveCount, alg: this.scrambled, help: this.help };
+    this.onFinish(solve);
+    records.add(this.order, solve);
   }
 
   // —— 教练 ——
@@ -212,6 +238,8 @@ export class Session extends Store {
 
   setCoaching(on: boolean) {
     this.coaching = on && this.canCoach;
+    // 拧到一半打开教练，看一眼就关掉也算看过
+    if (this.coaching && (this.timer === "ready" || this.timer === "running")) this.help = Math.max(this.help, 1) as Help;
     this.autoplay = false;
     this.refreshHint();
     this.emit();
