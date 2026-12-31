@@ -6,6 +6,7 @@ import type { AlgCase } from "../content/algs";
 import { LONGEST, TOP_STEPS, effort, findCase, isSetup, topLevel, topState, type TopMode } from "../content/top";
 import { t } from "../i18n/t";
 import type { Drill } from "./drill";
+import { trendOf } from "./records";
 import { sound } from "./sound";
 import type { Stage } from "./stage";
 import { Store, readLocal, writeLocal } from "./store";
@@ -26,9 +27,7 @@ export const runHelped = (r: Run) => r.steps.some((s) => s?.help);
 
 /** 某一步最近五次的平均，和再往前五次的平均。看过提示和跳过的不算 */
 export function stepTrend(runs: Run[], step: number): { now: number | null; before: number | null } {
-  const list = runs.flatMap((r) => { const s = r.steps[step]; return s && !s.help && s.id ? [s.look + s.turn] : []; });
-  const mean = (a: number[], need: number) => (a.length < need ? null : a.reduce((x, y) => x + y, 0) / a.length);
-  return { now: mean(list.slice(-5), 1), before: mean(list.slice(-10, -5), 5) };
+  return trendOf(runs.flatMap((r) => { const s = r.steps[step]; return s && !s.help && s.id ? [s.look + s.turn] : []; }));
 }
 
 /** 该单独练哪一步：先看提示过的，再看停得最久的 */

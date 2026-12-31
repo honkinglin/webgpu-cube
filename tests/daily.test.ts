@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { nextHint } from "../src/core/coach";
 import { CubeState } from "../src/core/cube";
 import { dailyScramble, dayOf, shiftDay } from "../src/core/daily";
 import { invertMoves, moveToToken, parseAlg } from "../src/core/notation";
@@ -198,5 +199,63 @@ describe("成绩", () => {
     expect(records.list(2)).toMatchObject([{ alg, help: 0, ms: 900 }]);
     await fresh.scramble(parseAlg(alg, 2));
     expect(fresh.scrambled).toBe(alg);
+  });
+  /** 照着教练的提示自己转，教练没有打开 */
+  const layers = (s: Session, stopAt = Infinity) => {
+    let n = 0;
+    for (let h = nextHint(s.state); !h.done && s.timer !== "done" && n < stopAt; h = nextHint(s.state))
+      for (const x of h.tokens) { clock += 100; s.input(x); n++; }
+  };
+  const sum = (x: Solve) => x.splits!.steps.reduce((n, p) => n + (p ? p[0] + p[1] : 0), 0);
+
+  it("三阶每一步的用时跟着成绩存下来，加起来正好等于成绩；转错再撤销也一样", async () => {
+    const s = new Session();
+    s.attach(new FakeStage() as unknown as Stage);
+    await s.scramble(dailyScramble("2026-12-30"));
+    s.input("y");
+    layers(s, 5);
+    clock += 70; s.input("R");
+    clock += 70; s.undo();
+    layers(s);
+    const [done] = records.list(3);
+    expect(done.splits?.way).toBe("layers");
+    expect(sum(done)).toBe(done.ms);
+    expect(s.splits).toEqual(done.splits);
+    await s.scramble(dailyScramble("2026-12-31"));
+    expect(s.splits).toBeNull();
+    // 照打乱倒回去的，分不出来，成绩照记
+    finish(s);
+    expect(records.list(3).length).toBe(2);
+    expect(records.list(3)[1].splits).toBeUndefined();
+  });
+
+  it("每日挑战中途离开再回来，分步接得上；用过演示的不分步；旧版本没拧完的也能拧完", async () => {
+    const { d } = open();
+    await d.scramble();
+    layers(d, 20);
+    d.detach();
+    clock += 60000;
+    const again = open().d;
+    layers(again);
+    const [first] = records.list(3);
+    expect(sum(first)).toBe(first.ms);
+    expect(first.ms).toBeLessThan(60000);
+
+    await again.scramble();
+    layers(again, 20);
+    again.detach();
+    const old = JSON.parse(store.get("twist:cube-daily")!);
+    delete old.log;
+    store.set("twist:cube-daily", JSON.stringify(old));
+    const third = open().d;
+    layers(third);
+    expect(third.timer).toBe("done");
+    expect(records.list(3)[1].splits).toBeUndefined();
+
+    await third.scramble();
+    third.setCoaching(true);
+    await third.demonstrate();
+    layers(third);
+    expect([third.help, third.splits]).toEqual([2, null]);
   });
 });

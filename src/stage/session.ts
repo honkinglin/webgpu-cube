@@ -2,6 +2,7 @@ import { CubeState, F, R, U, invertMove, isRotation, type Cubie, type Move } fro
 import { follow, nextHint, stagesFor, type Hint } from "../core/coach";
 import { moveToToken, parseAlg, parseToken } from "../core/notation";
 import { scramble } from "../core/scramble";
+import { splitSolve, type Splits } from "../core/splits";
 import { t } from "../i18n/t";
 import { records, type Help, type Solve } from "./records";
 import type { Stage } from "./stage";
@@ -12,6 +13,8 @@ export type TimerState = "idle" | "ready" | "running" | "done";
 type ActiveHint = Extract<Hint, { done: false }>;
 interface Saved {
   cubies: Cubie[]; history: Move[]; help: Help; scrambled: string; timer: TimerState; elapsed: number;
+  /** 三阶每一下转动和当时的用时，复原后用来分步 */
+  log?: [string, number][];
   /** 旧版本存的 */
   assisted?: boolean;
 }
@@ -32,6 +35,9 @@ export class Session extends Store {
   /** 眼前这颗是怎么打乱的 */
   scrambled = "";
   newBest = false;
+  /** 刚复原的这次每一步的用时，分不出来是 null */
+  splits: Splits | null = null;
+  private log: [string, number][] = [];
   coaching = false;
   hint: Hint | null = null;
   /** 当前提示里已经做完几步 */
@@ -62,6 +68,8 @@ export class Session extends Store {
     this.history = ok ? saved.history : [];
     this.help = ok ? saved.help ?? (saved.assisted ? 2 : 0) : 0;
     this.scrambled = ok ? saved.scrambled ?? "" : "";
+    this.log = (ok && saved.log) || [];
+    this.splits = null;
     this.redoStack = [];
     // 自由练习上次没拧完的不续计时，时间已经不准了；打乱后还没动过的照常计时
     this.timer = "idle";
@@ -83,10 +91,12 @@ export class Session extends Store {
     this.timer = "idle";
     this.elapsed = 0;
     this.newBest = false;
+    this.log = [];
+    this.splits = null;
   }
 
   protected save() {
-    const data: Saved = { cubies: this.state.cubies, history: this.history, help: this.help, scrambled: this.scrambled, timer: this.timer, elapsed: this.time };
+    const data: Saved = { cubies: this.state.cubies, history: this.history, help: this.help, scrambled: this.scrambled, timer: this.timer, elapsed: this.time, ...(this.log.length && this.timer !== "done" ? { log: this.log } : {}) };
     writeLocal(this.key, { ...data, ...this.extra() });
   }
   /** 子类要一起存的内容 */
@@ -164,6 +174,8 @@ export class Session extends Store {
     this.timer = "idle";
     this.elapsed = 0;
     this.newBest = false;
+    this.log = [];
+    this.splits = null;
     this.help = 0;
     this.stage.interactive = false;
     this.stage.setFocus([]);
@@ -222,6 +234,7 @@ export class Session extends Store {
       this.timer = "running";
       this.startedAt = performance.now() - this.elapsed;
     }
+    if (this.order === 3 && (this.timer === "ready" || this.timer === "running")) this.log.push([moveToToken(move, 3), Math.round(this.time)]);
     if (source === "demo") this.help = 2;
     else if (this.coaching && this.timer === "running") this.help = Math.max(this.help, 1) as Help;
     if (this.timer === "running" && this.solved) this.finish();
@@ -236,9 +249,17 @@ export class Session extends Store {
     this.timer = "done";
     const best = records.best(this.order);
     this.newBest = this.help < 2 && (best === null || this.elapsed < best);
-    const solve: Solve = { at: Date.now(), ms: Math.round(this.elapsed), moves: this.moveCount, alg: this.scrambled, help: this.help };
+    const ms = Math.round(this.elapsed);
+    // 用过演示的不是自己拧的，不分步
+    this.splits = this.order === 3 && this.help < 2 ? this.split(ms) : null;
+    const solve: Solve = { at: Date.now(), ms, moves: this.moveCount, alg: this.scrambled, help: this.help, ...(this.splits ? { splits: this.splits } : {}) };
     this.onFinish(solve);
     records.add(this.order, solve);
+  }
+
+  private split(ms: number): Splits | null {
+    if (this.log.length) this.log.at(-1)![1] = ms;
+    return splitSolve(new CubeState(3).applyAll(parseAlg(this.scrambled, 3)), this.log.map(([token, at]) => [parseToken(token, 3), at]));
   }
 
   // —— 教练 ——

@@ -36,6 +36,8 @@ There is nothing to install and no account. It's free, works offline after the f
 - **Random drill** that starts with three cases, adds more as you learn them, and brings them back for review after 1, 3, 7, 14 and 30 days.
 - **Two-step method**: 16 algorithms that finish any 3×3 top layer.
 - **Whole top layer**: solve it in one go and see how long you spent looking and turning in each step.
+- **See where the time goes**: every 3×3 solve is split into steps, with a pointer to the one worth practicing.
+- **Cross drill**: random crosses, compared with a shortest solution when you finish.
 
 ### Play
 

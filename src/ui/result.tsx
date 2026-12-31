@@ -9,6 +9,7 @@ import { useStore } from "../stage/store";
 import { helpText } from "./records";
 import { compare } from "./duel";
 import { ShareButton, dailyLink, duelLink, duelText } from "./share";
+import { SplitAdvice } from "./splits";
 import { formatTime, sayTime } from "./text";
 
 /** 贴纸形状的彩纸，落完自动停 */
@@ -81,6 +82,9 @@ export function Result({ session, daily, duel, onWin }: { session: Session; dail
         <ul class="badges">{badges.map((b) => <li key={b}>{b}</li>)}</ul>
         {daily && !daily.first && <p class="note">{t("这次是重练，今天的成绩不变。")}</p>}
         {session.help === 2 && <p class="note">{t("用过教练演示，这次不计入最佳成绩。")}</p>}
+        {session.order === 3 && session.help < 2 && (session.splits
+          ? <SplitAdvice splits={session.splits} />
+          : <p class="note">{t("这次分不出步骤。先拼一面的十字，再拼前两层，最后拼顶层，就能看到每一步用了多久。")}</p>)}
         <div class="row">
           <button type="button" class={daily || duel ? "button quiet" : "button"} onClick={() => void session.scramble()}>{daily || duel ? t("再拧一遍") : t("再来一把")}</button>
           {daily?.first

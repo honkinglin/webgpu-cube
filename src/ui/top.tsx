@@ -10,6 +10,7 @@ import { Clock, SetTabs, turnKey } from "./drill";
 import { Message } from "./guide";
 import { Keypad } from "./play";
 import { Chart } from "./records";
+import { TrendRow } from "./splits";
 import { Tokens, formatTime, sayTime } from "./text";
 
 export function TopDeck({ run }: { run: TopRun }) {
@@ -74,17 +75,7 @@ function History({ run }: { run: TopRun }) {
       {own > 0 && <Chart key={run.mode} list={solves} />}
       {own > 0 && <table class="trend">
         <thead><tr><th scope="col">{t("每一步")}</th><th scope="col">{t("最近五次平均")}</th><th scope="col">{t("和之前比")}</th></tr></thead>
-        <tbody>{run.steps.map((s, i) => {
-          const { now, before } = stepTrend(list, i);
-          const diff = now === null || before === null ? null : now - before;
-          return (
-            <tr key={s.name}>
-              <th scope="row">{t(s.name)}</th>
-              <td>{now === null ? "-" : formatTime(now)}</td>
-              <td>{diff === null ? "-" : Math.abs(diff) < 50 ? t("差不多") : diff < 0 ? t("快了 {time}", { time: sayTime(-diff) }) : t("慢了 {time}", { time: sayTime(diff) })}</td>
-            </tr>
-          );
-        })}</tbody>
+        <tbody>{run.steps.map((s, i) => <TrendRow key={s.name} name={t(s.name)} {...stepTrend(list, i)} />)}</tbody>
       </table>}
       <p class="note">{t("只算没看提示的。这里的成绩和整颗魔方的分开记，只存在这个浏览器里。")}</p>
     </section>

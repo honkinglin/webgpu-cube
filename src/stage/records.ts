@@ -1,3 +1,4 @@
+import type { Splits } from "../core/splits";
 import { Store, readLocal, writeLocal } from "./store";
 
 /** 0 全靠自己，1 看过教练的提示，2 用过教练演示 */
@@ -12,6 +13,8 @@ export interface Solve {
   help: Help;
   /** 是哪一天的每日挑战 */
   day?: string;
+  /** 三阶每一步的用时，认不出拼法时没有 */
+  splits?: Splits;
 }
 
 /** 每阶最多留这么多次，再多浏览器存不下 */
@@ -26,6 +29,16 @@ export function average(list: Solve[], n: number): number | null {
   if (last.length < n) return null;
   return last.slice(1, -1).reduce((a, b) => a + b, 0) / (n - 2);
 }
+
+/** 最近五个数的平均，和再往前五个的平均 */
+export function trendOf(list: number[]): { now: number | null; before: number | null } {
+  const mean = (a: number[], need: number) => (a.length < need ? null : a.reduce((x, y) => x + y, 0) / a.length);
+  return { now: mean(list.slice(-5), 1), before: mean(list.slice(-10, -5), 5) };
+}
+
+/** 整颗复原里某一步的变化。只比同一种拼法的，用过演示的和跳过的不算 */
+export const splitTrend = (list: Solve[], way: Splits["way"], step: number) =>
+  trendOf(list.filter(counts).flatMap((s) => { const x = s.splits?.way === way ? s.splits.steps[step] : null; return x ? [x[0] + x[1]] : []; }));
 
 /** 每阶的成绩历史，旧的在前 */
 export class Records extends Store {

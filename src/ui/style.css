@@ -229,7 +229,8 @@ main { height: 100%; --side: 25rem; }
 .drill-top { min-width: min(100%, 16rem); text-align: center; }
 .drill-done { display: grid; gap: .25rem; }
 .drill-due { justify-self: start; }
-.splits { display: grid; gap: .5rem; list-style: none; padding: 0; margin: 0; }
+.drill .scan-head .tray a { padding-inline: .6rem; font-size: .9375rem; white-space: nowrap; }
+.splits { width: 100%; max-width: 34rem; display: grid; gap: .5rem; list-style: none; padding: 0; margin: 0; }
 .splits li { padding: .4rem .75rem; border-radius: .6rem; background: var(--wash); }
 .splits .now { box-shadow: inset 0 0 0 2px var(--yellow); }
 .split-head { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
@@ -237,6 +238,9 @@ main { height: 100%; --side: 25rem; }
 .split-bar i { min-width: 2px; border-radius: 0 .2rem .2rem 0; background: var(--chart-dot); }
 .split-bar .look { border-radius: 0; background: var(--ink); }
 .top-skip { justify-self: start; }
+.split-advice { display: grid; gap: .25rem; }
+.split-advice .row { gap: .25rem 1.25rem; }
+.solves .splits li { background: var(--panel); }
 .trend { width: 100%; max-width: 34rem; border-collapse: collapse; font-size: .9375rem; font-variant-numeric: tabular-nums; }
 .trend th, .trend td { padding: .35rem .5rem .35rem 0; text-align: left; font-weight: 400; border-bottom: 1px solid var(--raise); }
 .trend thead th { color: var(--ink-soft); font-size: .875rem; }

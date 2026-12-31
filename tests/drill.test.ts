@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BOTTOM, CASES, DRILLS, DRILL_SETS, drillDone, drillState, withTurn, type DrillSet } from "../src/content/drill";
+import { BOTTOM, CASES, DRILLS, DRILL_SETS, FACE_SLOT, SLOTS, drillDone, drillState, withTurn, type DrillSet } from "../src/content/drill";
 import type { AlgCase } from "../src/content/algs";
-import { invertMove, type CubeState } from "../src/core/cube";
-import { parseAlg, parseToken } from "../src/core/notation";
+import { CubeState, invertMove } from "../src/core/cube";
+import { invertAlg, parseAlg, parseToken } from "../src/core/notation";
 import { INTERVALS, MASTERED, isDue, practiced, type Skill } from "../src/core/review";
 import { shiftDay } from "../src/core/daily";
 import { Drill, WINDOW, chooseCase } from "../src/stage/drill";
@@ -230,5 +230,42 @@ describe("隔天复习", () => {
   it("复习里的每种情况都找得到是哪一套", () => {
     const all = DRILL_SETS.flatMap((s) => CASES[s].map((c) => c.id));
     expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("其他三个槽：只动那个槽和顶层，四个槽各有 41 种，进度分开记", () => {
+    const base = parseAlg("z2", 3);
+    for (const slot of SLOTS) {
+      const items = CASES.f2l.filter((c) => (c.slot ?? "fr") === slot);
+      expect(items.length).toBe(41);
+      // 右前、左前、左后、右后的角
+      const corner = { fr: [2, 0, 2], fl: [0, 0, 2], bl: [0, 0, 0], br: [2, 0, 0] }[slot];
+      for (const c of items) {
+        const s = new CubeState(3).applyAll(base).applyAll(parseAlg(invertAlg(c.alg), 3)), home = new CubeState(3).applyAll(base);
+        for (const q of s.cubies) {
+          const [x, y, z] = q.pos, same = JSON.stringify(q) === JSON.stringify(home.cubies.find((h) => String(h.home) === String(q.home)));
+          if (y < 2 && !(x === corner[0] && z === corner[2]) && !same) throw new Error(`${c.id} 动了别的块`);
+        }
+        // 转整个魔方让这个槽到右前方，要放的角就是右前方那个
+        const seen = home.clone().applyAll(parseAlg(FACE_SLOT[slot], 3)).cubies.find((q) => String(q.pos) === "2,0,2")!;
+        expect(String(home.cubies.find((q) => String(q.pos) === String(corner))!.home)).toBe(String(seen.home));
+      }
+    }
+    expect(new Set(CASES.f2l.map((c) => c.id)).size).toBe(164);
+  });
+
+  it("换槽练：默认还是右前方，换过去进度从头算，混着来四个槽都会出", () => {
+    localStorage.setItem("twist:drill", JSON.stringify(Object.fromEntries(CASES.f2l.filter((c) => !c.slot).map((c) => [c.id, { n: 3, streak: 3 }]))));
+    const drill = new Drill();
+    drill.open("f2l", "basic");
+    drill.attach(new FakeStage() as unknown as Stage);
+    expect([drill.item.slot, drill.known(drill.group)]).toEqual([undefined, 4]);
+    drill.open("f2l", "basic", "bl");
+    expect([drill.item.slot, drill.known(drill.group), drill.group.items.length]).toEqual(["bl", 0, 4]);
+    drill.open("f2l", "basic", "mix");
+    expect(new Set(drill.group.items.map((c) => c.slot ?? "fr"))).toEqual(new Set(SLOTS));
+    drill.open("oll", "two");
+    expect(drill.group.items.length).toBe(10);
+    drill.open("f2l", "basic");
+    expect(drill.item.slot).toBeUndefined();
   });
 });

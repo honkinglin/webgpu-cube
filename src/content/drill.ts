@@ -2,7 +2,7 @@ import { CubeState, U, WHITE, YELLOW, pieceKind, type Cubie } from "../core/cube
 import type { MaskName } from "../core/masks";
 import { invertAlg, invertToken, parseAlg, tokenize } from "../core/notation";
 import { msg } from "../i18n/t";
-import { F2L_GROUPS, OLL, PLL, type AlgCase, type AlgGroup } from "./algs";
+import { F2L, F2L_GROUPS, OLL, PLL, type AlgCase, type AlgGroup, type Slot } from "./algs";
 import { demoStart } from "./demo";
 
 export type DrillSet = "f2l" | "oll" | "pll";
@@ -61,11 +61,27 @@ export const DRILLS: Record<DrillSet, DrillInfo> = {
   oll: { starter: TWO_OLL, groups: OLL_GROUPS, mask: "yellow", keys: { wide: true, slice: true } },
   pll: { starter: TWO_PLL, groups: PLL_GROUPS, mask: "all", keys: { rotations: true, slice: true } },
 };
+
+export const SLOTS: Slot[] = ["fr", "fl", "bl", "br"];
+export const SLOT_NAMES: Record<Slot | "mix", string> = { fr: msg("右前"), fl: msg("左前"), bl: msg("左后"), br: msg("右后"), mix: msg("混着来") };
+/** 换到别的槽：左右对称、转半圈、前后对称。对称的转动方向要反过来 */
+const FACES_AT: Record<Slot, string> = { fr: "RLFB", fl: "LRFB", bl: "LRBF", br: "RLBF" };
+const toSlot = (alg: string, slot: Slot) => tokenize(alg).map((x) => {
+  const i = "RLFB".indexOf(x[0]), y = (i < 0 ? x[0] : FACES_AT[slot][i]) + x.slice(1);
+  return slot === "fl" || slot === "br" ? invertToken(y) : y;
+}).join(" ");
+const AT = new Map(F2L.map((c) => [c.id, Object.fromEntries(SLOTS.map((slot) =>
+  [slot, slot === "fr" ? c : { id: `${c.id}@${slot}`, name: c.name, alg: toSlot(c.alg, slot), slot }])) as Record<Slot, AlgCase>]));
+/** 同一组情况，换个槽来练。mix 是四个槽轮着来 */
+export const groupAt = (g: AlgGroup, slot: Slot | "mix"): AlgGroup => ({ ...g, items: g.items.flatMap((c) => (slot === "mix" ? SLOTS : [slot]).map((x) => AT.get(c.id)![x])) });
+/** 转到让这个槽在右前方，要怎么转整个魔方 */
+export const FACE_SLOT: Record<Slot, string> = { fr: "", fl: "y'", bl: "y2", br: "y" };
+
 export const DRILL_SETS = Object.keys(DRILLS) as DrillSet[];
 /** 每套的所有情况，不重复 */
 export const CASES: Record<DrillSet, AlgCase[]> = (() => {
   const all = (set: DrillSet) => [...new Map([...DRILLS[set].groups.flatMap((g) => g.items), ...(DRILLS[set].starter?.items ?? [])].map((c) => [c.id, c])).values()];
-  return { f2l: all("f2l"), oll: all("oll"), pll: all("pll") };
+  return { f2l: SLOTS.flatMap((slot) => F2L.map((c) => AT.get(c.id)![slot])), oll: all("oll"), pll: all("pll") };
 })();
 
 /** 不拼小花，直接把一条白棱送到底面。只在课里练 */
@@ -84,7 +100,8 @@ export const goalOf = (set: DrillSet, item: AlgCase): string =>
   item.step === "bottom" ? msg("把还没到位的白棱直接送到底面，拼完白色十字。")
   : item.step === "cross" ? msg("让四条黄棱都朝上，拼出黄色十字。角先不管。")
   : item.step === "corners" ? msg("让每一面顶上的两个角颜色相同。棱先不管，顶层也不用转正。")
-  : { f2l: msg("把没放好的角和棱一起放进右前方的槽里。灰色的不用管。"), oll: msg("让顶面全部变黄，侧面先不管。"), pll: msg("顶面已经全黄，把整颗魔方复原。") }[set];
+  : { f2l: { fr: msg("把没放好的角和棱一起放进右前方的槽里。灰色的不用管。"), fl: msg("把没放好的角和棱一起放进左前方的槽里。灰色的不用管。"),
+      bl: msg("把没放好的角和棱一起放进左后方的槽里。灰色的不用管。"), br: msg("把没放好的角和棱一起放进右后方的槽里。灰色的不用管。") }[item.slot ?? "fr"], oll: msg("让顶面全部变黄，侧面先不管。"), pll: msg("顶面已经全黄，把整颗魔方复原。") }[set];
 
 const TURNS = ["", "U", "U2", "U'"];
 const amount = (token: string) => Math.max(0, TURNS.indexOf(token));

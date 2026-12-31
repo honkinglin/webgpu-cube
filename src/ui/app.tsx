@@ -1,7 +1,9 @@
 import { msg, t } from "../i18n/t";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { GUIDES } from "../content/guides";
-import type { DrillSet } from "../content/drill";
+import type { Slot } from "../content/algs";
+import { SLOTS, type DrillSet } from "../content/drill";
+import { CrossDrill } from "../stage/cross";
 import { Daily } from "../stage/daily";
 import { Drill } from "../stage/drill";
 import { Duel } from "../stage/duel";
@@ -16,6 +18,7 @@ import { TopRun } from "../stage/top";
 import { useStore } from "../stage/store";
 import { AlgsPanel } from "./algs";
 import { LearnPanel } from "./learn";
+import { CrossDeck, CrossPanel } from "./cross";
 import { DailyPanel } from "./daily";
 import { DrillDeck, DrillPanel } from "./drill";
 import { DuelPanel } from "./duel";
@@ -43,6 +46,7 @@ const scan = new Scan();
 const exam = new Exam();
 const drill = new Drill();
 const topRun = new TopRun(drill);
+const cross = new CrossDrill();
 const attract = new Attract();
 
 const VIEWS = ["play", "daily", "duel", "solve", "graduate", "learn", "algs", "drill"] as const;
@@ -101,12 +105,13 @@ export function App() {
   const playing = route.view === "play";
   const today = route.view === "daily";
   const dueling = route.view === "duel";
-  const history = playing && route.rest === "history";
+  const history = playing && /^history(\/|$)/.test(route.rest);
   const home = route.view === "home";
   const solving = route.view === "solve";
   const testing = route.view === "graduate";
   const topping = route.view === "drill" && /^top(\/|$)/.test(route.rest);
-  const drilling = route.view === "drill" && !topping;
+  const crossing = route.view === "drill" && /^cross(\/|$)/.test(route.rest);
+  const drilling = route.view === "drill" && !topping && !crossing;
   // 有傻瓜式版本的课默认走跟转，网址加 /text 看图文版
   const textOnly = route.rest.endsWith("/text");
   const lessonId = textOnly ? route.rest.slice(0, -5) : route.rest;
@@ -127,19 +132,20 @@ export function App() {
   useLayoutEffect(() => { if (testing) exam.setOrder(EXAM_ORDERS.find((n) => String(n) === route.rest) ?? 3); }, [route]);
   useLayoutEffect(() => { if (dueling) duel.open(route.rest); }, [route]);
   useLayoutEffect(() => { if (topping) topRun.open(route.rest === "top/full" ? "full" : "two"); }, [route]);
+  useLayoutEffect(() => { if (crossing) cross.open(route.rest.split("/")[1] ?? ""); }, [route]);
   useLayoutEffect(() => {
     if (!drilling) return;
-    const [set, group = ""] = route.rest.split("/");
+    const [set, group = "", slot] = route.rest.split("/");
     if (set === "review") return drill.open(drill.set, set);
-    drill.open((["f2l", "oll", "pll"] as DrillSet[]).find((s) => s === set) ?? "f2l", group);
+    drill.open((["f2l", "oll", "pll"] as DrillSet[]).find((s) => s === set) ?? "f2l", group, [...SLOTS, "mix" as const].find((s): s is Slot | "mix" => s === slot));
   }, [route]);
   // 练习和演示共用一个舞台，切换页面时交接（要早于子组件的 useEffect）
   useLayoutEffect(() => {
-    const owner = home ? attract : playing ? session : today ? daily : dueling ? duel : solving ? scan : testing ? exam : drilling ? drill : topping ? topRun : guided ? guide : player;
+    const owner = home ? attract : playing ? session : today ? daily : dueling ? duel : solving ? scan : testing ? exam : drilling ? drill : topping ? topRun : crossing ? cross : guided ? guide : player;
     stage.resetView();
     owner.attach(stage);
     return () => owner.detach();
-  }, [home, playing, today, dueling, solving, testing, drilling, topping, guided]);
+  }, [home, playing, today, dueling, solving, testing, drilling, topping, crossing, guided]);
   useEffect(() => stage.showLabels(!home && (!playing || session.coaching) && (!today || daily.coaching) && (!dueling || duel.coaching) && (!solving || !!scan.state)), [home, playing, today, dueling, solving, session.coaching, daily.coaching, duel.coaching, scan.state]);
   useEffect(() => stage.localize(), [i18n.lang]);
   useEffect(() => stage.setScene(theme.current), [theme.current, stickers.clear]);
@@ -150,7 +156,7 @@ export function App() {
   }, [route]);
 
   return (
-    <div class={`app view-${route.view}${guided || testing || drilling || topping ? " guided" : ""}${history ? " history" : ""}`}>
+    <div class={`app view-${route.view}${guided || testing || drilling || topping || crossing ? " guided" : ""}${history ? " history" : ""}`}>
       <header class="site-head">
         <a class="brand" href="#/" aria-label={t("拧一下，首页")}>
           <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -165,7 +171,7 @@ export function App() {
         </a>
         <nav class="tray" aria-label={t("主导航")}>
           {NAV.map(([view, name, href]) => (
-            <a key={view} href={view === "learn" ? `#/learn/${lastLesson.current}` : href} aria-current={route.view === view || ((solving || today || dueling) && view === "play") || (testing && view === "learn") || ((drilling || topping) && view === "algs") ? "page" : undefined}>{t(name)}</a>
+            <a key={view} href={view === "learn" ? `#/learn/${lastLesson.current}` : href} aria-current={route.view === view || ((solving || today || dueling) && view === "play") || (testing && view === "learn") || (route.view === "drill" && view === "algs") ? "page" : undefined}>{t(name)}</a>
           ))}
         </nav>
         <Tools />
@@ -179,16 +185,17 @@ export function App() {
           {playing && !history && <Result key="play" session={session} onWin={() => stage.celebrate()} />}
           {dueling && <Result key="duel" session={duel} duel={duel} onWin={() => stage.celebrate()} />}
           {today && <Result key="daily" session={daily} daily={daily} onWin={() => stage.celebrate()} />}
-          {home ? <Home daily={daily} due={drill.due.length} /> : today ? <PlayDeck key="daily" session={daily} challenge={{ title: formatDate(new Date(`${daily.day}T00:00`), { month: "long", day: "numeric" }), done: !!daily.result }} /> : dueling ? <PlayDeck key="duel" session={duel} challenge={{ title: duel.friend ? t("{n} 阶", { n: duel.order }) : "", done: !!duel.mine }} /> : playing ? <PlayDeck session={session} /> : solving ? <ScanDeck scan={scan} /> : testing ? <ExamDeck exam={exam} /> : drilling ? <DrillDeck drill={drill} /> : topping ? <TopDeck run={topRun} /> : guided ? <GuideDeck guide={guide} /> : <PlayerDeck player={player} />}
+          {home ? <Home daily={daily} due={drill.due.length} /> : today ? <PlayDeck key="daily" session={daily} challenge={{ title: formatDate(new Date(`${daily.day}T00:00`), { month: "long", day: "numeric" }), done: !!daily.result }} /> : dueling ? <PlayDeck key="duel" session={duel} challenge={{ title: duel.friend ? t("{n} 阶", { n: duel.order }) : "", done: !!duel.mine }} /> : playing ? <PlayDeck session={session} /> : solving ? <ScanDeck scan={scan} /> : testing ? <ExamDeck exam={exam} /> : drilling ? <DrillDeck drill={drill} /> : topping ? <TopDeck run={topRun} /> : crossing ? <CrossDeck cross={cross} /> : guided ? <GuideDeck guide={guide} /> : <PlayerDeck player={player} />}
         </section>
-        {!home && <aside class="panel" aria-label={t(solving ? msg("复原手上的魔方") : testing ? msg("毕业关") : drilling || topping ? msg("公式练习") : today ? msg("每日挑战") : dueling ? msg("朋友的打乱") : NAV.find(([v]) => v === route.view)![1])}>
-          {playing && (history ? <RecordsPanel session={session} /> : <PlayPanel session={session} daily={daily} />)}
+        {!home && <aside class="panel" aria-label={t(solving ? msg("复原手上的魔方") : testing ? msg("毕业关") : route.view === "drill" ? msg("公式练习") : today ? msg("每日挑战") : dueling ? msg("朋友的打乱") : NAV.find(([v]) => v === route.view)![1])}>
+          {playing && (history ? <RecordsPanel session={session} order={route.rest === "history/3" ? 3 : session.order} /> : <PlayPanel session={session} daily={daily} />)}
           {today && <DailyPanel daily={daily} />}
           {dueling && <DuelPanel duel={duel} />}
           {solving && <ScanPanel scan={scan} />}
           {testing && <ExamPanel exam={exam} />}
           {drilling && <DrillPanel drill={drill} />}
           {topping && <TopPanel run={topRun} />}
+          {crossing && <CrossPanel cross={cross} />}
           {guided && <GuidePanel id={lessonId} guide={guide} />}
           {route.view === "learn" && !guided && <LearnPanel id={lessonId} player={player} />}
           {route.view === "algs" && <AlgsPanel id={route.rest} player={player} />}

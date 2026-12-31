@@ -1,5 +1,5 @@
 import { BIG, OLL, PLL } from "../src/content/algs";
-import { BOTTOM, CASES, DRILLS, DRILL_SETS, goalOf } from "../src/content/drill";
+import { BOTTOM, CASES, DRILLS, DRILL_SETS, SLOT_NAMES, goalOf } from "../src/content/drill";
 import { TOP_STEPS } from "../src/content/top";
 import { COURSES } from "../src/content/courses";
 import { GUIDES } from "../src/content/guides";
@@ -21,5 +21,5 @@ export const unwrapped = sources.flatMap(({ file, code }) =>
 
 const walk = (v: unknown): string[] =>
   typeof v === "string" ? (CHINESE.test(v) ? [v] : []) : v && typeof v === "object" ? Object.values(v).flatMap(walk) : [];
-export const contentStrings = walk([COURSES, GUIDES, OLL, PLL, BIG, DRILLS, BOTTOM, TOP_STEPS, DRILL_SETS.flatMap((s) => [...CASES[s], ...BOTTOM].map((c) => goalOf(s, c)))]);
+export const contentStrings = walk([COURSES, GUIDES, OLL, PLL, BIG, DRILLS, BOTTOM, TOP_STEPS, SLOT_NAMES, DRILL_SETS.flatMap((s) => [...CASES[s], ...BOTTOM].map((c) => goalOf(s, c)))]);
 export const allStrings = [...new Set([...codeStrings, ...contentStrings])];

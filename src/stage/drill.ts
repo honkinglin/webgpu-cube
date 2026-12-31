@@ -1,8 +1,8 @@
-import { CubeState, invertMove, isRotation, type Move } from "../core/cube";
+import { B, CubeState, L, R, invertMove, isRotation, type Move } from "../core/cube";
 import { followStrict } from "../core/coach";
 import { parseToken } from "../core/notation";
-import type { AlgCase, AlgGroup } from "../content/algs";
-import { CASES, DRILLS, DRILL_SETS, drillDone, drillState, maskOf, type DrillSet } from "../content/drill";
+import type { AlgCase, AlgGroup, Slot } from "../content/algs";
+import { CASES, DRILLS, DRILL_SETS, drillDone, drillState, groupAt, maskOf, type DrillSet } from "../content/drill";
 import { dayOf } from "../core/daily";
 import { INTERVALS, isDue, isKnown, practiced, type Skill } from "../core/review";
 import { STEP_GROUPS } from "../content/top";
@@ -32,6 +32,8 @@ export function chooseCase(items: AlgCase[], skill: (id: string) => Skill, last:
 export class Drill extends Store {
   readonly order = 3;
   set: DrillSet = "f2l";
+  /** 前两层练哪个槽 */
+  slot: Slot | "mix" = "fr";
   group: AlgGroup = DRILLS.f2l.groups[0];
   item: AlgCase = this.group.items[0];
   state = new CubeState(3);
@@ -47,6 +49,8 @@ export class Drill extends Store {
   record = false;
   /** 刚刚安排好几天后复习 */
   nextIn: number | null = null;
+  /** 正从要练的那个槽的方向看 */
+  peeking = false;
   message: { good: boolean; text: () => string } | null = null;
 
   private skills: Record<string, Skill> = readLocal("drill", {});
@@ -74,7 +78,8 @@ export class Drill extends Store {
   /** 可以练的范围，有两步法的放在最前，最后一个是全部 */
   get groups(): AlgGroup[] {
     const { starter, groups } = DRILLS[this.set];
-    return [...(starter ? [starter] : []), ...groups, { id: "all", name: ALL, items: groups.flatMap((g) => g.items) }];
+    const list = [...(starter ? [starter] : []), ...groups, { id: "all", name: ALL, items: groups.flatMap((g) => g.items) }];
+    return this.set === "f2l" && this.slot !== "fr" ? list.map((g) => groupAt(g, this.slot)) : list;
   }
   skill = (id: string): Skill => this.skills[id] ?? { n: 0, streak: 0 };
   known(group: AlgGroup) { return group.items.filter((c) => isKnown(this.skill(c.id))).length; }
@@ -97,9 +102,10 @@ export class Drill extends Store {
   }
 
   /** 换练习范围，网址里写错时用第一组 */
-  open(set: DrillSet, group: string) {
-    const changed = set !== this.set;
+  open(set: DrillSet, group: string, slot: Slot | "mix" = "fr") {
+    const changed = set !== this.set || slot !== this.slot;
     this.set = set;
+    this.slot = slot;
     const next = group === REVIEW.id ? REVIEW : [...this.groups, ...(STEP_GROUPS[set] ?? [])].find((g) => g.id === group) ?? this.groups[0];
     if (!changed && next.id === this.group.id) return;
     this.group = next;
@@ -138,7 +144,16 @@ export class Drill extends Store {
     if (this.helped) this.hint();
   }
 
+  /** 换到能看清那个槽的角度，再点一次转回来 */
+  peek() {
+    this.peeking = !this.peeking;
+    if (this.peeking) this.stage?.lookAtFace({ fr: R, fl: L, bl: B, br: R }[this.item.slot ?? "fr"]);
+    else this.stage?.resetView();
+    this.emit();
+  }
+
   private deal() {
+    if (this.peeking) this.peek();
     this.bouncing = false;
     this.stage?.flush();
     this.state = this.initial.clone();

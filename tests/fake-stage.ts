@@ -13,6 +13,8 @@ export class FakeStage {
   setFocus() {}
   setArrow() {}
   celebrate() {}
+  lookAtFace() {}
+  resetView() {}
   flush() { while (this.queue.length) { const { m, done } = this.queue.shift()!; this.commit(m); done(true); } }
   async turn(m: Move) {
     if (this.hold) return new Promise<boolean>((done) => this.queue.push({ m, done }));

@@ -9,7 +9,11 @@ export interface AlgCase {
   note?: string;
   /** 只做到一半就算完成：bottom 白色十字，cross 黄色十字，corners 顶角换好。不写就是做完整步 */
   step?: "bottom" | "cross" | "corners";
+  /** 前两层要放进哪个槽，不写就是右前方 */
+  slot?: Slot;
 }
+/** 前两层的四个槽：右前、左前、左后、右后 */
+export type Slot = "fr" | "fl" | "bl" | "br";
 
 /** 公式页的分组，也是随机练习的范围 */
 export interface AlgGroup { id: string; name: string; items: AlgCase[] }

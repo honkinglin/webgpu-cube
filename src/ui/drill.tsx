@@ -1,7 +1,7 @@
 import { useEffect, useReducer } from "preact/hooks";
-import { describeToken, tokenize } from "../core/notation";
-import type { AlgCase } from "../content/algs";
-import { goalOf, type DrillSet } from "../content/drill";
+import { describeToken, invertAlg, tokenize } from "../core/notation";
+import type { AlgCase, Slot } from "../content/algs";
+import { FACE_SLOT, SLOTS, SLOT_NAMES, goalOf, type DrillSet } from "../content/drill";
 import { MASTERED } from "../core/review";
 import { msg, t } from "../i18n/t";
 import { WINDOW, type Drill } from "../stage/drill";
@@ -11,7 +11,7 @@ import { Message } from "./guide";
 import { Keypad } from "./play";
 import { AlgText, Tokens, formatTime, sayTime } from "./text";
 
-const SETS: [DrillSet, string][] = [["f2l", msg("前两层")], ["oll", msg("顶面 OLL")], ["pll", msg("归位 PLL")]];
+const SETS: [DrillSet | "cross" | "top", string][] = [["cross", msg("十字")], ["f2l", msg("前两层")], ["oll", msg("顶面同色")], ["pll", msg("归位")], ["top", msg("连起来")]];
 
 /** 练公式时的键盘：返回要转的记号，不归这里管的键返回空 */
 export function turnKey(e: KeyboardEvent, extra: { wide?: boolean; slice?: boolean }): string {
@@ -25,11 +25,10 @@ export function turnKey(e: KeyboardEvent, extra: { wide?: boolean; slice?: boole
   return "XYZ".includes(k) ? k.toLowerCase() + prime : extra.slice && k === "M" ? k + prime : "";
 }
 
-/** 前两层、OLL、PLL 各练各的，最后一个连起来练 */
-export const SetTabs = ({ current }: { current?: DrillSet | "top" }) => (
+/** 每一步各练各的，最后一个把顶层连起来练 */
+export const SetTabs = ({ current }: { current?: DrillSet | "cross" | "top" }) => (
   <nav class="tray" aria-label={t("公式分类")}>
     {SETS.map(([k, name]) => <a key={k} href={`#/drill/${k}`} aria-current={k === current ? "page" : undefined}>{t(name)}</a>)}
-    <a href="#/drill/top" aria-current={current === "top" ? "page" : undefined}>{t("连起来")}</a>
   </nav>
 );
 
@@ -64,6 +63,9 @@ export function DrillDeck({ drill }: { drill: Drill }) {
 
 const diagramOf = (set: "oll" | "pll", c: AlgCase) => (c.step === "cross" || c.step === "corners" ? c.step : set);
 
+/** 把这个槽转到右前方来画图：先在原来的拿法下倒推，再转整个魔方 */
+const slotView = (c: AlgCase) => (c.slot ? `${invertAlg(FACE_SLOT[c.slot])} ${c.alg}` : c.alg);
+
 /** 离记住还差几次 */
 const Pips = ({ n }: { n: number }) => (
   <span class="skill" aria-hidden="true">{Array.from({ length: MASTERED }, (_, i) => <i key={i} class={i < n ? "on" : undefined} />)}</span>
@@ -75,7 +77,7 @@ function Status({ drill }: { drill: Drill }) {
   if (phase === "clear") return <p class="tip">{t("今天要复习的都做完了。到了日子，会再考你。")}</p>;
   if (phase === "done") return (
     <div class="tip drill-done">
-      <p><strong>{t(item.name)}</strong></p>
+      <p><strong>{item.slot ? t("{slot}槽，对应右前槽的“{name}”", { slot: t(SLOT_NAMES[item.slot]), name: t(item.name) }) : t(item.name)}</strong></p>
       <AlgText alg={tokenize(item.alg).join(" ")} />
       <p>{helped ? t("这次看了提示。下次遇到，试着自己做。")
         : <>{t("用时 {time}。", { time: sayTime(drill.time) })}{drill.record ? ` ${t("比以前都快！")}` : best !== undefined && best < drill.time ? ` ${t("最快 {time}。", { time: sayTime(best) })}` : ""}
@@ -108,6 +110,7 @@ export function DrillPanel({ drill }: { drill: Drill }) {
   const { group, groups, item, phase, tokens, reviewing } = drill;
   const due = drill.due.length;
   const known = drill.known(group);
+  const link = (id: string, slot = drill.slot) => `#/drill/${drill.set}/${id}${drill.set === "f2l" && slot !== "fr" ? `/${slot}` : ""}`;
   return (
     <div class="panel-body guide drill">
       <div class="scan-head">
@@ -126,13 +129,21 @@ export function DrillPanel({ drill }: { drill: Drill }) {
           ? <button key="hide" type="button" class="button quiet" onClick={() => drill.hideHint()}>{t("我会，自己来")}</button>
           : <button key="again" type="button" class="button quiet" disabled={phase === "ready"} onClick={() => drill.restart()}>{t("重来")}</button>}
       </div>}
+      {(item.slot === "bl" || item.slot === "br") && phase !== "clear" && <button type="button" class="link top-skip" onClick={() => drill.peek()}>{drill.peeking ? t("转回正面") : t("槽在后面，转过去看")}</button>}
       {reviewing && due > 0 && <p class="note">{t("还剩 {n} 条。做对了隔得更久再考，忘了就重新学。", { n: due })}</p>}
       {!reviewing && due > 0 && <a class="button quiet drill-due" href="#/drill/review">{t("今天要复习 {n} 条", { n: due })}</a>}
       {!reviewing && <section class="panel-block">
+        {drill.set === "f2l" && <>
+          <h2>{t("练哪个槽")}</h2>
+          <nav class="drill-groups" aria-label={t("练哪个槽")}>
+            {([...SLOTS, "mix"] as (Slot | "mix")[]).map((s) => <a key={s} href={link(group.id, s)} aria-current={s === drill.slot ? "page" : undefined}>{t(SLOT_NAMES[s])}</a>)}
+          </nav>
+          {drill.slot !== "fr" && <p class="note">{t("不用转整个魔方，直接在这个槽里做。下面的图是从这个槽的方向看过去的样子。")}</p>}
+        </>}
         <h2>{t("练哪些")}</h2>
         <nav class="drill-groups" aria-label={t("练哪些")}>
           {(groups.some((g) => g.id === group.id) ? groups : [group, ...groups]).map((g) => (
-            <a key={g.id} href={`#/drill/${drill.set}/${g.id}`} aria-current={g.id === group.id ? "page" : undefined}>
+            <a key={g.id} href={link(g.id)} aria-current={g.id === group.id ? "page" : undefined}>
               {t(g.name)} <small>{drill.known(g)}/{g.items.length}</small>
             </a>
           ))}
@@ -147,7 +158,7 @@ export function DrillPanel({ drill }: { drill: Drill }) {
               <li key={c.id}>
                 <button type="button" title={t(c.name)} aria-label={`${t(c.name)}, ${n === MASTERED ? t("已记住") : t("连对 {n} 次", { n })}`}
                   aria-current={c.id === item.id && phase === "done" ? "true" : undefined} onClick={() => drill.next(c.id)}>
-                  {drill.set === "f2l" ? <IsoDiagram alg={c.alg} order={3} /> : <TopDiagram alg={c.alg} kind={diagramOf(drill.set, c)} />}
+                  {drill.set === "f2l" ? <IsoDiagram alg={slotView(c)} order={3} /> : <TopDiagram alg={c.alg} kind={diagramOf(drill.set, c)} />}
                   <Pips n={n} />
                 </button>
               </li>

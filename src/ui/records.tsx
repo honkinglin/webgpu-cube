@@ -5,6 +5,7 @@ import { average, counts, records, type Help, type Solve } from "../stage/record
 import type { Session } from "../stage/session";
 import { useStore } from "../stage/store";
 import { ShareButton, duelLink, duelText } from "./share";
+import { SplitList, SplitTrends } from "./splits";
 import { AlgText, formatDate, formatTime } from "./text";
 
 export const helpText = (help: Help) => (help === 2 ? t("用过演示") : help === 1 ? t("看过提示") : "");
@@ -82,14 +83,14 @@ export function RecordsBlock({ order }: { order: number }) {
   );
 }
 
-export function RecordsPanel({ session }: { session: Session }) {
+export function RecordsPanel({ session, order }: { session: Session; order: number }) {
   useStore(session);
   useStore(records);
   const [limit, setLimit] = useState(20);
-  const { order } = session;
   const list = records.list(order), old = records.oldBest(order);
   const again = (s: Solve) => {
     location.hash = "#/play";
+    session.setOrder(order);
     void session.scramble(parseAlg(s.alg, order));
   };
   return (
@@ -100,6 +101,7 @@ export function RecordsPanel({ session }: { session: Session }) {
         {!list.length && old === null
           ? <p>{t("还没有成绩。打乱后自己复原一次，就会记在这里。")}</p>
           : <Averages order={order} />}
+        {order === 3 && <SplitTrends list={list} />}
         {list.length > 0 && <Chart key={order} list={list} />}
         {list.length > 0 && <p class="note">{t("平均会去掉最快和最慢的各一次。用过演示的不算进最佳和平均。成绩只存在这个浏览器里。")}</p>}
       </section>
@@ -116,6 +118,7 @@ export function RecordsPanel({ session }: { session: Session }) {
                     <span>{t("{n} 步", { n: s.moves })}{s.day && ` / ${t("每日挑战")}`}{s.help > 0 && ` / ${helpText(s.help)}`}</span>
                     <time dateTime={new Date(s.at).toISOString()}>{shortDate(s.at)}</time>
                   </summary>
+                  {s.splits && <SplitList splits={s.splits} />}
                   <p class="note">{t("打乱")}</p>
                   <AlgText alg={s.alg} />
                   <div class="row">
