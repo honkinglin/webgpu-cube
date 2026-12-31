@@ -1,72 +1,129 @@
-# 拧一下
+<div align="center">
 
-[English](README.en.md) | 简体中文
+<img src="public/icon.svg" width="72" alt="">
 
-打开网页就能拧的 3D 魔方，和一套从零开始的复原教程。用原生 WebGPU 渲染，不依赖 3D 引擎。
+# Twist
 
-在线试玩：<https://webgpu-cube.vercel.app>
+**A 3D cube you can turn in your browser, and lessons that teach you to solve it from zero.**
 
-## 能做什么
+[Play online](https://webgpu-cube.vercel.app) · [Start learning](https://webgpu-cube.vercel.app/#/learn/basics/pieces) · [Roadmap](docs/ROADMAP.md) · [Contributing](#contributing)
 
-- **练习**：2 到 10 阶。拖拽、按键、键盘都能转，支持打乱、撤销、重做、计时和最佳成绩，进度自动保存在本机。
-- **每日挑战**：每天一个三阶打乱，同一天所有人拧的都一样。每拧一天在日历上贴一张贴纸。
-- **成绩历史**：每次复原的用时、步数和打乱都会记下来，有五次平均、十二次平均和进步曲线，还能用同一个打乱再拧一遍。只存在你的浏览器里。
-- **易分辨配色**：红绿或黄橙容易看混时可以切换，明暗差得更开，每种颜色还带一个小符号。
-- **发给朋友**：复原后得到一个链接，对方打开就是同一个打乱，拧完能看到谁更快。
-- **离线使用**：打开过一次就存到本机，断网也能拧、能上课，还能装到手机桌面。
-- **教练**（二阶到四阶）：读懂你当前的魔方，每次给出一小步并说明原因。照做会自动前进，转错了会按新状态重新给提示。
-- **毕业关**（二阶到四阶）：给你一颗完整打乱的魔方，自己从头拼到尾，卡住了再求助。复原后告诉你哪一步求助最多，该回去补哪一课。
-- **复原手上的魔方**（二阶到四阶）：把实物六面的颜色点进来，网站会检查有没有填错，并指出是哪一块，再一步步带你复原。
-- **教程**：入门、二阶、三阶、三阶提速（CFOP）、四阶、五阶、六阶以上，共 27 课。每种情况都能在 3D 魔方上逐步播放。学会一课就在进度魔方上贴一张贴纸。入门和二阶到四阶的全部课程是一屏一步的跟转教程：箭头画在魔方上，亲手转对才往下走，转错会说明原因并退回。
-- **公式库**：F2L 41 条、OLL 57 条、PLL 21 条，以及高阶配棱和特殊情况公式。还能随机练习：先学 3 种，记住了再加新的，隔几天还会再考。
-- **中英文**：默认跟随浏览器语言，可以在右上角切换，会记住选择。
-- **夜间模式和音效**：默认是黑底场景，可以切换到白底，音效可以关闭，两者都在右上角。
+[![Tests](https://img.shields.io/github/actions/workflow/status/honkinglin/webgpu-cube/deploy.yml?branch=main&label=tests)](https://github.com/honkinglin/webgpu-cube/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## 运行
+English | [简体中文](README.zh-CN.md)
 
-需要 Node.js 20 或更高版本。
+<img src="docs/images/lesson-en.webp" width="800" alt="A lesson in Twist: an arrow on the cube shows each turn, and the step is complete once every turn is made">
+
+</div>
+
+Never solved a cube? Twist shows one small step per screen and draws an arrow on the cube. You make the turn yourself, and if it's the wrong one, Twist tells you why and turns it back.
+
+There is nothing to install and no account. It's free, works offline after the first visit, and comes in English and Chinese.
+
+## Features
+
+### Learn
+
+- **27 lessons**, from holding the cube to 6×6 and up. Basics, 2×2, 3×3, 4×4 and faster 3×3 (CFOP) are fully hands-on. For 5×5 and up, every case plays step by step on the 3D cube.
+- **Coach** for 2×2 to 4×4. It reads your cube as it is now, suggests one small step and explains why.
+- **Solve your own cube**, 2×2 to 4×4. Enter the colors of a real cube. Twist checks them, points out mistakes and walks you through the solve.
+- **Graduation**. Solve a full scramble on your own, then see which step needed the most hints and which lesson to review.
+
+### Practice
+
+- **Algorithm library** with all 41 F2L, 57 OLL and 21 PLL cases, plus special cases for big cubes.
+- **Random drill** that starts with three cases, adds more as you learn them, and brings them back for review after 1, 3, 7, 14 and 30 days.
+- **Two-step method**: 16 algorithms that finish any 3×3 top layer.
+
+### Play
+
+- **2×2 to 10×10**, by dragging, on-screen keys or keyboard.
+- **Daily challenge** with the same 3×3 scramble for everyone.
+- **Solve history** with averages of 5 and 12, a progress chart and replays of any scramble.
+- **Challenge links** that give a friend the same scramble and show who was faster.
+
+You can also switch between dark and light, turn off sound, and pick a sticker palette that is easier to tell apart if you mix up red and green or yellow and orange.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Title screen](docs/images/home-en.webp) | ![Entering the colors of a real cube](docs/images/solve-en.webp) |
+| Title screen | Solve your own cube |
+| ![Random algorithm drill](docs/images/drill-en.webp) | ![Daily challenge with its calendar](docs/images/daily-en.webp) |
+| Algorithm drill | Daily challenge |
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Drag the cube | Turn the layer you touch |
+| Drag the background, or arrow keys | Look around. Double-click the background to reset |
+| `R` `L` `U` `D` `F` `B` | Turn that face. Hold `Shift` to reverse |
+| `M` `E` `S` | Turn a middle layer (3×3) |
+| `X` `Y` `Z` | Rotate the whole cube |
+| `Ctrl`/`Cmd` + `Z` | Undo. Add `Shift` to redo |
+
+## Browser support
+
+Twist uses WebGPU where available and switches to WebGL2 where it isn't. The label in the corner of the scene shows which one is running. Add `?webgl` before the `#` in the address to force WebGL2.
+
+## Run it locally
+
+You need [Node.js](https://nodejs.org) 20 or later.
 
 ```bash
+git clone https://github.com/honkinglin/webgpu-cube.git
+cd webgpu-cube
 npm install
 npm run dev
 ```
 
-其他命令：`npm test` 跑测试，`npm run build` 生成 `dist/` 静态文件，可以放到任意静态托管。
-
-## 发布
-
-- **GitHub Pages**：推送到 `main` 分支后，`.github/workflows/deploy.yml` 会测试、构建并发布。首次使用要在仓库 Settings → Pages 里把 Source 设为 GitHub Actions。
-- **Vercel**：导入这个仓库即可，配置已写在 `vercel.json`。在项目里打开 Web Analytics 就能看到每一页的访问量。统计不使用 Cookie，而且只有在 Vercel 上构建的站点才包含统计代码。
-
-## 浏览器支持
-
-优先使用 WebGPU，不可用时自动回退到 WebGL2。画面右下角会显示当前用的是哪一个。地址加上 `?webgl` 可以强制回退，方便排查问题。
-
-## 代码结构
-
-| 目录 | 内容 |
+| Command | What it does |
 | --- | --- |
-| `src/core` | 魔方模型、公式解析、打乱、教练。纯逻辑，不依赖浏览器 |
-| `src/render` | WebGPU 和 WebGL2 两个后端，共用网格和数据布局 |
-| `src/stage` | 相机、动画队列、拖拽，以及练习和播放两种模式的状态 |
-| `src/content` | 课程和公式，全部是数据，改内容不用碰代码 |
-| `src/i18n` | 语言切换和英文语言包 |
-| `src/ui` | Preact 界面 |
-| `tests` | 模型、教练、公式、课程和翻译的测试 |
+| `npm run dev` | Start the development server |
+| `npm test` | Run all tests |
+| `npm run build` | Check types and write a static site to `dist/` |
+| `npm run preview` | Serve the built site, including offline support |
 
-几个设计决定：
+## How it works
 
-- 魔方状态全部用整数坐标和朝向表示，转多少次都没有误差。
-- 每个小块是一个实例，整颗魔方一次绘制调用。贴纸由着色器里的距离函数画出，任何距离下边缘都清晰。
-- 只在有变化时才重绘，静止时不占用显卡。
-- 演示的起始状态由公式倒推，所以课程里不会出现“图和公式对不上”。
+Twist is written in TypeScript with raw WebGPU, no 3D engine. [Preact](https://preactjs.com) draws the interface and [Vite](https://vite.dev) builds it.
 
-## 参与贡献
+- **The cube never drifts.** Its state is integer positions and orientations only, however many turns you make.
+- **The whole cube is one draw call.** Each piece is an instance, and the shader draws stickers with distance functions, so edges stay sharp at any distance.
+- **A still cube costs almost nothing.** Frames are drawn only when something changes.
+- **Pictures match the algorithms.** Each demo's starting position is worked out backward from its algorithm, and tests check the result.
 
-见 [CONTRIBUTING.md](CONTRIBUTING.md)，开发计划见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+| Folder | Contents |
+| --- | --- |
+| `src/core` | Cube model, notation, scrambles and coach. Pure logic, no browser needed |
+| `src/render` | WebGPU and WebGL2 backends |
+| `src/stage` | Camera, animation, dragging and the state of each mode |
+| `src/content` | Lessons and algorithms |
+| `src/i18n` | Language switching and the English dictionary |
+| `src/ui` | Preact interface |
+| `tests` | Tests for the cube model, coach, lessons, algorithms, practice modes and translations |
 
-## 许可
+## Deploy your own
 
-代码以 [MIT](LICENSE) 许可发布。本项目与 Rubik's 品牌无关。
+- **Vercel**: import the repository. The settings are in `vercel.json`. Web Analytics is optional, uses no cookies and is only included in builds made on Vercel.
+- **GitHub Pages**: set Source to GitHub Actions under Settings → Pages. Every push to `main` is then tested, built and published.
+- **Anywhere else**: run `npm run build` and upload `dist/` to any static host.
 
-界面使用的字体 [Rubik](https://fonts.google.com/specimen/Rubik) 与[站酷庆科黄油体](https://fonts.google.com/specimen/ZCOOL+QingKe+HuangYou)均为 SIL OFL 许可。
+## Contributing
+
+Bug reports, clearer lesson wording and code are all welcome.
+
+- Found a problem or a confusing step? [Open an issue](https://github.com/honkinglin/webgpu-cube/issues) and say which lesson or page it was.
+- Improving the English text? Edit `src/i18n/en.ts`.
+- Changing code or lessons? Run `npm test && npm run build` before opening a pull request.
+
+The detailed [contributing guide](CONTRIBUTING.md) and the [roadmap](docs/ROADMAP.md) are in Chinese for now. Issues and pull requests in English are fine.
+
+## License
+
+[MIT](LICENSE). The [Rubik](https://fonts.google.com/specimen/Rubik) and [ZCOOL QingKe HuangYou](https://fonts.google.com/specimen/ZCOOL+QingKe+HuangYou) fonts are under the SIL Open Font License.
+
+This project is not affiliated with the Rubik's brand.
