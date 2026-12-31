@@ -7,6 +7,8 @@ export interface AlgCase {
   name: string;
   alg: string;
   note?: string;
+  /** 只做到一半就算完成：bottom 白色十字，cross 黄色十字，corners 顶角换好。不写就是做完整步 */
+  step?: "bottom" | "cross" | "corners";
 }
 
 /** 公式页的分组，也是随机练习的范围 */

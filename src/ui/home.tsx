@@ -42,7 +42,7 @@ export class Attract {
   }
 }
 
-export function Home({ daily }: { daily: Daily }) {
+export function Home({ daily, due }: { daily: Daily; /** 今天有几条公式要复习 */ due: number }) {
   useStore(progress);
   const next = ALL_LESSONS.find((l) => !progress.has(l.lesson.id));
   const started = progress.learned.length > 0;
@@ -60,7 +60,10 @@ export function Home({ daily }: { daily: Daily }) {
         <a class="button quiet" href="#/daily">{t("每日挑战")}<span>{daily.doneToday ? t("今天已完成") : daily.streak ? t("连续 {n} 天", { n: daily.streak }) : t("每天一题")}</span></a>
         <a class="button quiet" href="#/solve">{t("复原手上的魔方")}<span>{t("二阶到四阶")}</span></a>
         <a class="button quiet" href="#/play">{t("自由练习")}<span>{t("2 到 10 阶")}</span></a>
-        <a class="button quiet" href="#/algs/f2l">{t("公式图鉴")}<span>{t("前两层到高阶")}</span></a>
+        {/* 图鉴从顶部导航也能进，有要复习的就让出位置，菜单不变长 */}
+        {due > 0
+          ? <a class="button quiet" href="#/drill/review">{t("复习公式")}<span>{t("今天 {n} 条", { n: due })}</span></a>
+          : <a class="button quiet" href="#/algs/f2l">{t("公式图鉴")}<span>{t("前两层到高阶")}</span></a>}
       </nav>
       {started && <ProgressCube />}
       <OfflineNote />

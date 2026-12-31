@@ -2,28 +2,27 @@ import { CubeState, invertMove, isRotation, type Move } from "../core/cube";
 import { followStrict } from "../core/coach";
 import { parseToken } from "../core/notation";
 import type { AlgCase, AlgGroup } from "../content/algs";
-import { DRILLS, drillDone, drillState, type DrillSet } from "../content/drill";
+import { CASES, DRILLS, DRILL_SETS, drillDone, drillState, maskOf, type DrillSet } from "../content/drill";
+import { dayOf } from "../core/daily";
+import { INTERVALS, isDue, isKnown, practiced, type Skill } from "../core/review";
+import { learnHold } from "../content/practice";
 import { msg, t } from "../i18n/t";
 import { sound } from "./sound";
 import type { Stage } from "./stage";
 import { Store, readLocal, writeLocal } from "./store";
 import { explainTurn } from "./tracker";
 
-/** n 做过几次，streak 连续几次没看提示，best 没看提示时的最快用时 */
-export interface Skill { n: number; streak: number; best?: number }
-/** 连续这么多次不看提示做对，就算记住了 */
-export const MASTERED = 3;
 /** 同时学几种，记住了才加新的 */
 export const WINDOW = 3;
-const ALL = msg("全部");
+const ALL = msg("全部"), REVIEW: AlgGroup = { id: "review", name: msg("今天要复习"), items: [] };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** 下一道出哪种：多数时候出正在学的那几种，偶尔复习记住了的 */
-export function chooseCase(items: AlgCase[], skill: (id: string) => Skill, last: string | null, random: () => number = Math.random): AlgCase {
-  const known = items.filter((c) => skill(c.id).streak >= MASTERED);
-  const learning = items.filter((c) => skill(c.id).streak < MASTERED).slice(0, WINDOW);
+/** 下一道出哪种：多数时候出正在学的那几种，偶尔复习记住了的，到日子的优先 */
+export function chooseCase(items: AlgCase[], skill: (id: string) => Skill, last: string | null, random: () => number = Math.random, today = ""): AlgCase {
+  const known = items.filter((c) => isKnown(skill(c.id))), due = known.filter((c) => isDue(skill(c.id), today));
+  const learning = items.filter((c) => !isKnown(skill(c.id))).slice(0, WINDOW);
   const fresh = (list: AlgCase[]) => list.filter((c) => c.id !== last);
-  const a = fresh(learning), b = fresh(known);
+  const a = fresh(learning), b = fresh(due).length ? fresh(due) : fresh(known);
   const pool = a.length && (!b.length || random() < 0.8) ? a : b.length ? b : items;
   return pool[Math.floor(random() * pool.length)];
 }
@@ -35,7 +34,8 @@ export class Drill extends Store {
   group: AlgGroup = DRILLS.f2l.groups[0];
   item: AlgCase = this.group.items[0];
   state = new CubeState(3);
-  phase: "ready" | "running" | "done" = "ready";
+  /** clear 是今天要复习的都做完了 */
+  phase: "ready" | "running" | "done" | "clear" = "ready";
   moveCount = 0;
   /** 正在跟着箭头转 */
   tokens: string[] | null = null;
@@ -44,6 +44,8 @@ export class Drill extends Store {
   helped = false;
   /** 刚刚破了自己的纪录 */
   record = false;
+  /** 刚刚安排好几天后复习 */
+  nextIn: number | null = null;
   message: { good: boolean; text: () => string } | null = null;
 
   private skills: Record<string, Skill> = readLocal("drill", {});
@@ -55,20 +57,26 @@ export class Drill extends Store {
   private bouncing = false;
   private auto = new WeakSet<Move>();
 
+  constructor(private now: () => Date = () => new Date()) { super(); }
+
   get busy() { return this.bouncing; }
-  get sealed() { return this.phase === "done"; }
+  get sealed() { return this.phase === "done" || this.phase === "clear"; }
+  get reviewing() { return this.group.id === REVIEW.id; }
+  get today() { return dayOf(this.now()); }
+  /** 今天该复习的，几套一起算 */
+  get due(): AlgCase[] { return DRILL_SETS.flatMap((s) => CASES[s]).filter((c) => isDue(this.skill(c.id), this.today)); }
   get rotations() { return !!DRILLS[this.set].keys.rotations; }
   get wide() { return !!DRILLS[this.set].keys.wide; }
   get slice() { return !!DRILLS[this.set].keys.slice; }
   get expected() { return this.tokens?.[this.cursor]?.replace(/2'?$/, ""); }
   get time() { return this.phase === "running" ? performance.now() - this.startedAt : this.elapsed; }
-  /** 可以练的范围，最后一个是全部 */
+  /** 可以练的范围，有两步法的放在最前，最后一个是全部 */
   get groups(): AlgGroup[] {
-    const { groups } = DRILLS[this.set];
-    return [...groups, { id: "all", name: ALL, items: groups.flatMap((g) => g.items) }];
+    const { starter, groups } = DRILLS[this.set];
+    return [...(starter ? [starter] : []), ...groups, { id: "all", name: ALL, items: groups.flatMap((g) => g.items) }];
   }
   skill = (id: string): Skill => this.skills[id] ?? { n: 0, streak: 0 };
-  known(group: AlgGroup) { return group.items.filter((c) => this.skill(c.id).streak >= MASTERED).length; }
+  known(group: AlgGroup) { return group.items.filter((c) => isKnown(this.skill(c.id))).length; }
 
   attach(stage: Stage) {
     this.stage = stage;
@@ -90,7 +98,7 @@ export class Drill extends Store {
   open(set: DrillSet, group: string) {
     const changed = set !== this.set;
     this.set = set;
-    const next = this.groups.find((g) => g.id === group) ?? this.groups[0];
+    const next = group === REVIEW.id ? REVIEW : this.groups.find((g) => g.id === group) ?? this.groups[0];
     if (!changed && next.id === this.group.id) return;
     this.group = next;
     if (this.stage) this.next();
@@ -98,7 +106,13 @@ export class Drill extends Store {
 
   /** 出下一道。id 指定练哪一种 */
   next(id?: string) {
-    this.item = this.group.items.find((c) => c.id === id) ?? chooseCase(this.group.items, this.skill, this.item.id);
+    if (this.reviewing) {
+      const due = this.due;
+      if (!due.length) return this.clear();
+      const rest = due.filter((c) => c.id !== this.item.id), pool = rest.length ? rest : due;
+      this.item = pool[Math.floor(Math.random() * pool.length)];
+      this.set = DRILL_SETS.find((s) => CASES[s].includes(this.item))!;
+    } else this.item = this.group.items.find((c) => c.id === id) ?? chooseCase(this.group.items, this.skill, this.item.id, Math.random, this.today);
     const { state, solution } = drillState(this.set, this.item);
     this.initial = state;
     this.solution = solution;
@@ -106,6 +120,14 @@ export class Drill extends Store {
     this.deal();
     // 第一次见，直接带着做一遍
     if (!this.skill(this.item.id).n) this.hint();
+  }
+
+  /** 复习完了，摆一颗拼好的 */
+  private clear() {
+    this.initial = learnHold();
+    this.deal();
+    this.phase = "clear";
+    this.refresh();
   }
 
   /** 回到这道题开始的样子 */
@@ -118,17 +140,18 @@ export class Drill extends Store {
     this.bouncing = false;
     this.stage?.flush();
     this.state = this.initial.clone();
-    this.stage?.load(this.state, { mask: DRILLS[this.set].mask });
+    this.stage?.load(this.state, { mask: maskOf(this.set, this.item) });
     this.phase = "ready";
     this.elapsed = this.moveCount = this.cursor = 0;
     this.tokens = this.message = null;
     this.record = false;
+    this.nextIn = null;
     this.refresh();
   }
 
   /** 看提示：公式要从头做，转过的先还原 */
   hint() {
-    if (this.phase === "done" || this.bouncing) return;
+    if (this.sealed || this.bouncing) return;
     if (this.moveCount) this.deal();
     this.tokens = this.solution;
     this.cursor = 0;
@@ -144,13 +167,13 @@ export class Drill extends Store {
   }
 
   input(token: string) {
-    if (this.phase === "done" || this.bouncing || this.stage?.busy) return;
+    if (this.sealed || this.bouncing || this.stage?.busy) return;
     void this.stage?.turn(parseToken(token, 3), 180);
   }
 
   private refresh() {
     if (this.stage) {
-      this.stage.interactive = this.phase !== "done" && !this.bouncing;
+      this.stage.interactive = !this.sealed && !this.bouncing;
       const token = this.bouncing ? undefined : this.tokens?.[this.cursor];
       this.stage.setArrow(token ? parseToken(token, 3) : null);
     }
@@ -158,7 +181,7 @@ export class Drill extends Store {
   }
 
   private onMove(move: Move) {
-    if (this.auto.has(move) || this.phase === "done" || this.bouncing) return;
+    if (this.auto.has(move) || this.sealed || this.bouncing) return;
     this.message = null;
     if (this.phase === "ready") {
       this.phase = "running";
@@ -171,7 +194,7 @@ export class Drill extends Store {
       this.cursor = next.cursor;
     }
     if (!isRotation(move, 3)) this.moveCount++;
-    if (drillDone(this.set, this.state)) return this.finish();
+    if (drillDone(this.set, this.state, this.item)) return this.finish();
     this.refresh();
   }
 
@@ -199,12 +222,10 @@ export class Drill extends Store {
     this.tokens = null;
     // 另一个标签页可能也在练
     this.skills = readLocal("drill", this.skills);
-    const { n, streak, best } = this.skill(this.item.id);
-    this.record = !this.helped && best !== undefined && this.elapsed < best;
-    this.skills = { ...this.skills, [this.item.id]: {
-      n: n + 1, streak: this.helped ? 0 : streak + 1,
-      best: this.helped ? best : Math.min(best ?? Infinity, this.elapsed),
-    } };
+    const before = this.skill(this.item.id), after = practiced(before, this.helped, this.elapsed, this.today);
+    this.record = !this.helped && before.best !== undefined && this.elapsed < before.best;
+    this.nextIn = after.due !== undefined && after.due !== before.due ? INTERVALS[after.level!] : null;
+    this.skills = { ...this.skills, [this.item.id]: after };
     writeLocal("drill", this.skills);
     sound.right();
     this.refresh();

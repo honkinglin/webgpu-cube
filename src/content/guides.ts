@@ -4,6 +4,8 @@ import { invertAlg } from "../core/notation";
 import type { Vec3 } from "../core/cube";
 import type { Demo } from "./courses";
 import type { TapTarget } from "./practice";
+import type { AlgCase } from "./algs";
+import { BOTTOM, CASES, type DrillSet } from "./drill";
 
 /**
  * 傻瓜式课程。写法约定：
@@ -33,6 +35,8 @@ export type Round =
   | { type: "tokens"; count: number }
   /** 接着上一轮的魔方，不看箭头做 times 遍 */
   | { type: "repeat"; alg: string; times: number }
+  /** 公式题：从这几种情况里随机出一种 */
+  | { type: "case"; set: DrillSet; items: AlgCase[] }
   /** 随机局面：把教练的第 stage 阶段做完，开始时还差 left 块 */
   | { type: "solve"; stage: number; left: number; /** 出四阶才有的特殊情况 */ parity?: boolean };
 
@@ -403,6 +407,100 @@ const CUBE4: Record<string, GuideStep[]> = {
   ],
 };
 
-export const GUIDES: Record<string, GuideStep[]> = { ...BASICS_AND_3, ...CUBE2, ...CUBE4 };
+const algOf = (set: DrillSet, id: string) => CASES[set].find((c) => c.id === id)!;
+const A = (set: DrillSet, id: string) => algOf(set, id).alg;
+const caseRound = (set: DrillSet, ...ids: string[]): Round => ({ type: "case", set, items: ids.map((id) => algOf(set, id)) });
+const RIGHT = "R U R'", LEFT = "F' U' F", RIGHT_NOTES = ["右层往上，槽口打开", "一对块转到槽口上方", "右层往下，带进槽里"], LEFT_NOTES = ["前层打开", "一对块转到槽口上方", "前层关上，带进槽里"];
+const LINE = A("oll", "two-line"), ANGLE = A("oll", "two-angle");
+const T1 = "R U R' U' R' F R2", T2 = "U' R' U' R U R' F'", Y1 = "F R U' R' U' R U R' F'", Y2 = "R U R' U' R' F R F'";
+const UA = A("pll", "pll-Ua"), UB = A("pll", "pll-Ub"), H = A("pll", "pll-H"), Z = A("pll", "pll-Z");
+const FRONT_ROW: Vec3[] = [[0, 2, 2], [1, 2, 2], [2, 2, 2]], BACK_ROW: Vec3[] = [[0, 2, 0], [1, 2, 0], [2, 2, 0]], LEFT_EYES: Vec3[] = [[0, 2, 0], [0, 2, 2]];
+
+const CFOP: Record<string, GuideStep[]> = {
+  "cfop/overview": [
+    { kind: "show", title: "快，靠的是少绕路", text: "你会的方法分八步。提速就是把几步并成一步：小花和十字并成一步，角和棱一起放，顶层也少做几遍。", demo: { alg: "" } },
+    { kind: "show", title: "第一处：跳过小花", text: "以前先把白棱送到顶上，再翻到底下。现在直接送到底面，少走一大段路。这一课就练它。", demo: { alg: "", mask: "whiteEdges" } },
+    { kind: "turn", title: "白色朝上：转半圈就到", text: "正在闪的白棱在顶层，侧面的绿色对着绿色中心。前层转半圈，直接到底。", demo: { alg: "F2", mask: "whiteEdges" }, focus: [[1, 2, 2]], notes: ["前层转半圈，送到底面"], done: "这一步和翻小花一样，你早就会了。" },
+    { kind: "turn", title: "在中层，白色朝右", text: "白棱在前面的右边，绿色朝着你。前层顺时针转一下，它就下去了。", demo: { alg: "F", mask: "whiteEdges" }, focus: [[2, 1, 2]], notes: ["前层顺时针，带到底面"], done: "一步到位。以前要先送上去，再翻下来。" },
+    { kind: "turn", title: "在中层，白色朝左", text: "换到左边，方向也反过来：前层逆时针转一下。", demo: { alg: "F'", mask: "whiteEdges" }, focus: [[0, 1, 2]], notes: ["前层逆时针，带到底面"], done: "右边的顺时针下去，左边的逆时针下去。" },
+    { kind: "turn", title: "在顶层，白色朝着你", text: "直接转下去，白色会朝外。先把它转到右边，再从右边送下去。", demo: { alg: "U' R' F R", mask: "whiteEdges" }, focus: [[1, 2, 2]], notes: ["顶层往右，带到右边", "右层往下，棱到了前面", "前层顺时针，带到底面", "右层转回去"], done: "最后那步 `R` 别忘，它把右边原来的白棱放回去。" },
+    { kind: "turn", title: "在中层，白色朝着你", text: "先送到顶层，白色就朝上了，再转半圈下去。", demo: { alg: "R U R' F2", mask: "whiteEdges" }, focus: [[2, 1, 2]], notes: ["右层往上，棱到了顶层", "带到前面", "右层转回去", "前层转半圈，送到底面"], done: "四步。五种位置，都不用先拼小花。" },
+    { kind: "quiz", title: "这块白棱怎么送？", text: "正在闪的白棱在前面的左边，白色朝左，绿色朝着你。", demo: { alg: "F'", mask: "whiteEdges" }, focus: [[0, 1, 2]], options: [
+      { text: "前层顺时针", alg: "F", why: "它会被带到顶层去，离底面更远了。" },
+      { text: "前层逆时针", alg: "F'", why: "对。左边的棱往下走，就是前层逆时针。" },
+    ], answer: 1 },
+    { kind: "show", title: "再往后，慢慢替换", text: "下一课把角和棱一起放，省的时间最多。然后顶层只学十六条公式。一次换一步，别急着全学。", demo: { alg: "" } },
+    { kind: "practice", title: "直接送下去，做三次", text: "", demo: solved, rounds: [{ type: "case", set: "f2l", items: BOTTOM.slice(0, 3) }, { type: "case", set: "f2l", items: BOTTOM.slice(0, 3) }, { type: "case", set: "f2l", items: BOTTOM.slice(3) }] },
+  ],
+
+  "cfop/f2l": [
+    { kind: "show", title: "角和棱，一起放进去", text: "以前先放底角，再放中层的棱。其实它们是邻居，可以并成一对，三步一起送进右前方的槽。", demo: { alg: RIGHT, mask: "twoLayers" } },
+    { kind: "turn", title: "第一种：从右边放", text: "角的白色朝右，同一对的棱在后面。右层打开，带过来，关上。拖动空白处可以看背面。", demo: { alg: RIGHT, mask: "twoLayers" }, focus: [[2, 2, 2], [1, 2, 0]], notes: RIGHT_NOTES, done: "三步，两块一起到位。" },
+    { kind: "turn", title: "第二种：从前面放", text: "和刚才左右相反：角的白色朝前，棱在左边。这次打开的是前层。", demo: { alg: LEFT, mask: "twoLayers" }, focus: [[2, 2, 2], [0, 2, 1]], notes: LEFT_NOTES, done: "白色朝右用右层，白色朝前用前层。" },
+    { kind: "turn", title: "第三种：棱挨着角，在右边", text: "角的白色朝前，棱就在它右边，顶上是绿色。先用顶层躲开，再放。", demo: { alg: A("f2l", "f2l-1"), mask: "twoLayers" }, focus: [[2, 2, 2], [2, 2, 1]], notes: ["顶层往左，先躲开", "右层往上，槽口打开", "一对块转回来", "右层往下，带进槽里"], done: "也是开、带、关，只多了躲开这一步。" },
+    { kind: "turn", title: "第四种：棱挨着角，在前面", text: "第三种的镜像：角的白色朝右，棱在前面，顶上是橙色。", demo: { alg: A("f2l", "f2l-2"), mask: "twoLayers" }, focus: [[2, 2, 2], [1, 2, 2]], notes: ["顶层往右，先躲开", "前层打开", "一对块转回来", "前层关上，带进槽里"], done: "四种基本放法都齐了。" },
+    { kind: "quiz", title: "这是哪一种？", text: "角的白色朝右，同一对的棱在后面，顶上是绿色。", demo: { alg: RIGHT, mask: "twoLayers" }, focus: [[2, 2, 2], [1, 2, 0]], options: [
+      { text: "从前面放", alg: LEFT, why: "白色朝右时，要从右边放。从前面放，它们到不了位。" },
+      { text: "从右边放", alg: RIGHT, why: "对。白色朝右，棱在远处，三步就好。" },
+    ], answer: 1 },
+    { kind: "show", title: "别的情况，先变成这四种", text: "这里角的白色朝右，棱却挨在右边，顶上是绿色。看前五步怎么把它变成第一种，最后三步你已经会了。", demo: { alg: A("f2l", "f2l-8"), mask: "twoLayers" } },
+    { kind: "turn", title: "先拆开，变成第一种", text: "把角转到下面躲开，挪走棱，再把角带回来。盯住正在闪的两块。", demo: { alg: "U' R U' R' U", base: undo(RIGHT), mask: "twoLayers" }, focus: [[2, 2, 2], [2, 2, 1]], notes: ["顶层往右", "右层往上，角躲到下面", "顶层往右，只挪走棱", "右层往下，角回来了", "顶层往左，摆成第一种"], done: "认出来了吗？白色朝右，棱在后面。" },
+    { kind: "turn", title: "再从右边放", text: "现在就是第一种，三步放进去。", demo: { alg: RIGHT, mask: "twoLayers" }, focus: [[2, 2, 2], [1, 2, 0]], notes: RIGHT_NOTES, done: "所以不用死背，看懂怎么变过去就行。" },
+    { kind: "turn", title: "白色朝上：先让它侧过来", text: "角的白色朝上，不能直接放。前四步把它变成白色朝侧面，再用第一种。", demo: { alg: A("f2l", "f2l-6"), mask: "twoLayers" }, focus: [[2, 2, 2], [2, 2, 1]], notes: ["右层往上", "顶层转半圈，角棱分开", "右层往下", "顶层往右，摆好", ...RIGHT_NOTES], done: "白色朝上，都先侧过来再放。" },
+    { kind: "turn", title: "卡在槽里：先带出来", text: "棱已经在槽里，但是放反了。用右层把它带出来，再和角一起从前面放。", demo: { alg: A("f2l", "f2l-12"), mask: "twoLayers" }, focus: [[2, 2, 2], [2, 1, 2]], notes: ["右层往上，棱出来了", "顶层往右", "右层往下", "顶层往左，摆好", "前层打开", "一对块转回来", "前层关上，带进槽里"], done: "在槽里但不对，就当作先请出来。" },
+    { kind: "turn", title: "不看箭头，做一遍第三种", text: "躲开，打开，带回来，关上。", demo: { alg: A("f2l", "f2l-1"), mask: "twoLayers" }, focus: [[2, 2, 2], [2, 2, 1]], arrows: false, done: "真正拧的时候，四个槽都是这样放。" },
+    { kind: "practice", title: "自己放三对", text: "", demo: solved, rounds: [caseRound("f2l", "f2l-3", "f2l-4"), caseRound("f2l", "f2l-1", "f2l-2", "f2l-3", "f2l-4"), caseRound("f2l", "f2l-1", "f2l-2", "f2l-3", "f2l-4")] },
+  ],
+
+  "cfop/oll": [
+    { kind: "show", title: "顶面全黄，最多两条公式", text: "以前十字最多做三遍，翻角也最多做三遍。这一课给每种样子配一条公式：第一步十字，第二步翻角。", demo: { alg: "", mask: "yellow" } },
+    { kind: "turn", title: "一字：还是老公式", text: "横着放，打开，右手公式，关上。", demo: { alg: LINE, mask: "yellowEdges" }, notes: YC_NOTES, done: "这条你已经会了。" },
+    { kind: "turn", title: "拐角：换一下顺序", text: "两块黄棱放在后面和左面。也是打开和关上，只是中间先转顶层，再转右层。", demo: { alg: ANGLE, mask: "yellowEdges" }, notes: ["前层顺时针，打开", "顶层往左", "右层往上", "顶层往右", "右层往下", "前层逆时针，关上"], done: "一遍就成十字，以前要两遍。" },
+    { kind: "turn", title: "新记号：小写的 `f`", text: "小写表示外面两层一起转。`f` 就是前面两层。按键那里先选“外两层”。", demo: { alg: "f f'", fromSolved: true }, notes: ["前面两层，顺时针", "再转回来"], done: "小写就是两层，和 `Fw` 一个意思。" },
+    { kind: "turn", title: "一个点：两条连着做", text: "先做一遍一字的公式，再把 `F` 换成 `f` 做一遍，中间不用停。", demo: { alg: A("oll", "two-dot"), mask: "yellowEdges" }, notes: [...YC_NOTES, "前面两层，打开", "上", "左", "下", "右", "前面两层，关上"], done: "十字这一步，只要三条公式。" },
+    { kind: "quiz", title: "该用哪一条？", text: "两块黄棱在后面和左面，拼成直角。", demo: { alg: ANGLE, mask: "yellowEdges" }, options: [
+      { text: "先转右层的那条", alg: LINE, why: "这是一字的公式。用在拐角上只会变成一字，还得再做一遍。" },
+      { text: "先转顶层的那条", alg: ANGLE, why: "对。拐角先转顶层，一遍就成十字。" },
+    ], answer: 1 },
+    { kind: "turn", title: "小鱼一：右前角的黄色朝着你", text: "第二步翻角。只有 1 个黄角时，鱼头放在左前方，右前角的黄色朝着你，就用老公式。", demo: { alg: S, mask: "yellow" }, focus: [[0, 2, 2], [2, 2, 2]], notes: S_NOTES, done: "一遍全黄。" },
+    { kind: "turn", title: "小鱼二：倒过来做", text: "鱼头放在右后方，左前角的黄色朝着你。把老公式倒着做一遍，就是它的公式。", demo: { alg: A("oll", "oll-26"), mask: "yellow" }, focus: [[2, 2, 0], [0, 2, 2]], notes: ["右层往上", "顶层转半圈", "右层往下", "顶层往右", "右层往上", "顶层往右", "右层往下"], done: "以前这种要做两遍，现在一遍就好。" },
+    { kind: "turn", title: "没有黄角，前后各有一对", text: "前面两个黄色朝着你，后面两个朝背面。右层上下三个来回。", demo: { alg: A("oll", "oll-21"), mask: "yellow" }, notes: ["上", "顶层转半圈", "下", "顶层往右", "上", "顶层往左", "下", "顶层往右", "上", "顶层往右", "下"], done: "只转右层和顶层，手不用换位置。" },
+    { kind: "turn", title: "没有黄角，左面有一对", text: "只有左面有两个黄色并排，把它放在左边。中间的右层都是半圈。", demo: { alg: A("oll", "oll-22"), mask: "yellow" }, focus: [[0, 2, 0], [0, 2, 2]], notes: ["右层往上", "顶层转半圈", "右层半圈", "顶层往右", "右层半圈", "顶层往右", "右层半圈", "顶层转半圈", "右层往上"], done: "没有黄角的只有这两种。" },
+    { kind: "turn", title: "两个黄角在前排", text: "另外两个黄色都朝背面。右层半圈开头，中间底层转过去再转回来。", demo: { alg: A("oll", "oll-23"), mask: "yellow" }, focus: [[0, 2, 2], [2, 2, 2]], notes: ["右层转半圈", "底层逆时针", "右层往上", "顶层转半圈", "右层往下", "底层转回来", "右层往上", "顶层转半圈", "右层往上"], done: "两个黄角的一共三种，这是第一种。" },
+    { kind: "turn", title: "两个黄角在右边", text: "左边两个角的黄色，一个朝前，一个朝后。`r` 是右边两层一起转。", demo: { alg: A("oll", "oll-24"), mask: "yellow" }, focus: [[2, 2, 0], [2, 2, 2]], notes: ["右边两层往上", "顶层往左", "右层往下", "顶层往右", "右边两层往下", "前层顺时针", "右层往上", "前层逆时针"], done: "第一步和第五步转两层，别的都是一层。" },
+    { kind: "turn", title: "两个黄角在对角", text: "黄角在左前和右后，右前角的黄色朝着你。就是上一条的公式，把最后一步挪到最前面。", demo: { alg: A("oll", "oll-25"), mask: "yellow" }, focus: [[0, 2, 2], [2, 2, 0]], notes: ["前层逆时针", "右边两层往上", "顶层往左", "右层往下", "顶层往右", "右边两层往下", "前层顺时针", "右层往上"], done: "七种都见过了。不用一天背完，先认得样子。" },
+    { kind: "quiz", title: "鱼头该放在哪？", text: "只有 1 个黄角，现在在左前方，右前角的黄色朝着你。", demo: { alg: S, mask: "yellow" }, focus: [[0, 2, 2], [2, 2, 2]], options: [
+      { text: "就放这里，用老公式", alg: S, why: "对。鱼头在左前，旁边的黄色朝着你，就是老公式。" },
+      { text: "用倒过来的那条", alg: A("oll", "oll-26"), why: "倒过来的那条，鱼头要在右后方，左前角的黄色朝着你。" },
+    ], answer: 0 },
+    { kind: "practice", title: "自己做三次", text: "", demo: solved, rounds: [caseRound("oll", "two-line", "two-angle"), caseRound("oll", "two-line", "two-angle", "two-dot"), caseRound("oll", "oll-26", "oll-27")] },
+  ],
+
+  "cfop/pll": [
+    { kind: "show", title: "归位也只要两条", text: "顶面全黄以后，先换角，再换棱。换角有两条，换棱有四条，每次各用一条。", demo: { alg: "", base: undo(UA) } },
+    { kind: "show", title: "先找眼睛，放在左面", text: "看每一面顶上那排的两个角，颜色相同就是一双眼睛。以前放背面，这条公式要放在左面。", demo: { alg: "", base: undo(A("pll", "pll-T")) }, focus: LEFT_EYES },
+    { kind: "turn", title: "有眼睛，前一半", text: "开头就是右手公式，后面右层往下，前层，右层半圈。", demo: { alg: T1, base: undo(T2) }, notes: ["右层往上", "顶层往左", "右层往下", "顶层往右", "右层再往下", "前层顺时针", "右层转半圈"], done: "看着乱了，没关系，后一半会回来。" },
+    { kind: "turn", title: "有眼睛，后一半", text: "顶层往右，右层往下，顶层再往右，然后右层上去，收尾。", demo: { alg: T2 }, notes: ["顶层往右", "右层往下", "顶层往右", "右层往上", "顶层往左", "右层往下", "前层逆时针"], done: "右边两个角换好了。" },
+    { kind: "turn", title: "有眼睛，连起来做", text: "眼睛已经在左面了。一共十四步，分两半记。", demo: { alg: A("pll", "two-T") }, focus: LEFT_EYES, notes: ["上", "左", "下", "右", "再往下", "前", "右层半圈", "顶层往右", "下", "右", "上", "左", "下", "前层关上"], done: "这条公式速拧选手也天天用。" },
+    { kind: "turn", title: "没有眼睛，前一半", text: "四面都没有眼睛，随便拿。前一半从前层打开，到前层关上。", demo: { alg: Y1, base: undo(Y2) }, notes: ["前层顺时针，打开", "右层往上", "顶层往右", "右层往下", "顶层往右", "右层往上", "顶层往左", "右层往下", "前层逆时针，关上"], done: "一开一关，中间右层上下两回。" },
+    { kind: "turn", title: "没有眼睛，后一半", text: "先是右手公式，然后右层往下，前层，右层往上，前层转回来。", demo: { alg: Y2 }, notes: ["右层往上", "顶层往左", "右层往下", "顶层往右", "右层再往下", "前层顺时针", "右层往上", "前层逆时针"], done: "对角的两个角换好了。换角就这两条。" },
+    { kind: "quiz", title: "该用哪一条换角？", text: "正在闪的两个角，朝左的颜色一样，都是红色。", demo: { alg: A("pll", "two-T") }, focus: LEFT_EYES, options: [
+      { text: "有眼睛的那条", alg: A("pll", "two-T"), why: "对。有眼睛，放在左面，用十四步的那条。" },
+      { text: "没有眼睛的那条", alg: A("pll", "two-Y"), why: "左面明明有一双眼睛。用错了，还要再换一次角。" },
+    ], answer: 0 },
+    { kind: "turn", title: "新记号：`M`", text: "`M` 是左右之间的中层，往下拨。`M'` 往上推。换棱的公式都用它。", demo: { alg: "M M'", fromSolved: true }, notes: ["中层往下拨", "中层往上推，转回来"], done: "实物上，用手指从背面往下拨中层，就是 `M'`。" },
+    { kind: "turn", title: "三条棱轮换，去右面", text: "拼好的一面放背面。前面中间那块是橙色，和右面两角一样，该去右面。顶层都往左转。", demo: { alg: UA }, focus: BACK_ROW, notes: ["中层半圈", "顶层往左", "中层往下", "顶层转半圈", "中层往上", "顶层往左", "中层半圈"], done: "三条棱各自回家，复原了。" },
+    { kind: "turn", title: "三条棱轮换，去左面", text: "这次前面中间那块是红色，该去左面。公式一样，只有顶层改成往右转。", demo: { alg: UB }, focus: BACK_ROW, notes: ["中层半圈", "顶层往右", "中层往下", "顶层转半圈", "中层往上", "顶层往右", "中层半圈"], done: "去右面顶层往左，去左面顶层往右。" },
+    { kind: "turn", title: "没有拼好的面：都和对面换", text: "前面中间那块是蓝色，要去背面。四条棱都和对面换。全是半圈，只有顶层两次往左。", demo: { alg: H }, focus: [[1, 2, 2]], notes: ["中层半圈", "顶层往左", "中层半圈", "顶层转半圈", "中层半圈", "顶层往左", "中层半圈"], done: "左右对称，是最好记的一条。" },
+    { kind: "turn", title: "没有拼好的面：都和旁边换", text: "前面中间那块，颜色和左面两角一样，要和左面换。没对上就先转顶层。", demo: { alg: Z }, focus: [[1, 2, 2], [0, 2, 1]], notes: ["中层往上", "顶层往左", "中层半圈", "顶层往左", "中层半圈", "顶层往左", "中层往上", "顶层转半圈", "中层半圈"], done: "六条都见过了，任何顶层都能两步归位。" },
+    { kind: "quiz", title: "前面那块该去哪？", text: "背面已经拼好。看前面顶上那排：两个角是绿色，中间是红色，红色在左面。", demo: { alg: UB }, focus: FRONT_ROW, options: [
+      { text: "去右面，顶层往左转", alg: UA, why: "方向反了，做完还差一遍。" },
+      { text: "去左面，顶层往右转", alg: UB, why: "对。红色在左面，就用顶层往右的那条。" },
+    ], answer: 1 },
+    { kind: "practice", title: "自己归位三次", text: "", demo: solved, rounds: [caseRound("pll", "two-T"), caseRound("pll", "pll-Ua", "pll-Ub"), caseRound("pll", "pll-Ua", "pll-Ub", "pll-H")] },
+  ],
+};
+
+export const GUIDES: Record<string, GuideStep[]> = { ...BASICS_AND_3, ...CUBE2, ...CUBE4, ...CFOP };
 /** 这一课用几阶的魔方 */
 export const guideOrder = (id: string) => (id.startsWith("2x2") ? 2 : id.startsWith("4x4") ? 4 : 3);

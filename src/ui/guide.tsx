@@ -4,6 +4,7 @@ import { ALL_LESSONS, COURSES } from "../content/courses";
 import { describeToken } from "../core/notation";
 import type { Guide } from "../stage/guide";
 import { useStore } from "../stage/store";
+import { turnKey } from "./drill";
 import { Keypad } from "./play";
 import { progress } from "./progress";
 import { Rich, Tokens } from "./text";
@@ -13,7 +14,7 @@ export function GuideDeck({ guide }: { guide: Guide }) {
   useStore(guide);
   const s = guide.step;
   if (!s) return null;
-  const secret = s.kind === "practice" && !guide.hinting && s.rounds[guide.round].type === "solve";
+  const secret = s.kind === "practice" && !guide.hinting && ["solve", "case"].includes(s.rounds[guide.round].type);
   const tokens = secret || s.kind === "quiz" ? [] : guide.tokens;
   const token = tokens[guide.cursor];
   return (
@@ -49,6 +50,8 @@ export function Message({ message }: { message: { good: boolean; text: () => str
 
 /** 有毕业关的课程，和它们的最后一课 */
 export const GRADUATE: Record<string, string> = { "2x2": "2x2/top-corners", "3x3": "3x3/top-edges", "4x4": "4x4/parity" };
+/** 学完这一课，接着去随机练习的哪一组 */
+export const DRILL_AFTER: Record<string, string> = { "cfop/f2l": "f2l/basic", "cfop/oll": "oll/two", "cfop/pll": "pll/two" };
 /** 课程列表末尾的毕业关入口 */
 export const GraduateLink = ({ order }: { order: number }) =>
   <a class="graduate" href={`#/graduate/${order}`}>{t("毕业关：自己复原一颗 {n} 阶", { n: order })}</a>;
@@ -98,6 +101,7 @@ function Finish({ guide }: { guide: Guide }) {
       <p>{learned ? t("进度魔方上多了一张贴纸。隔一天再来练一次，会记得更牢。") : t("亲手做完三轮练习，这一课才算过关。")}</p>
       <div class="guide-nav">
         {learned && next && <a class="button" href={`#/learn/${next.lesson.id}`}>{t("下一课：{title}", { title: t(next.lesson.title) })}</a>}
+        {learned && guide.id in DRILL_AFTER && <a class="button quiet" href={`#/drill/${DRILL_AFTER[guide.id]}`}>{t("随机练习这几种")}</a>}
         {!learned && <button type="button" class="button" onClick={() => guide.go(guide.steps.length - 1)}>{t("去练习")}</button>}
         <button type="button" class="button quiet" onClick={() => guide.go(0)}>{t("从头再看一遍")}</button>
       </div>
@@ -116,10 +120,10 @@ export function GuidePanel({ id, guide }: { id: string; guide: Guide }) {
   useEffect(() => { if (guide.passed) progress.mark(guide.id, true); }, [guide.passed]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.metaKey || e.ctrlKey || e.repeat || e.key.length !== 1) return;
-      const k = e.key.toLowerCase(), prime = e.shiftKey ? "'" : "";
-      if ("rludfb".includes(k)) guide.input(k.toUpperCase() + prime);
-      else if ("xyz".includes(k)) guide.input(k + prime);
+      const token = turnKey(e, guide);
+      if (!token) return;
+      e.preventDefault();
+      guide.input(token);
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
@@ -155,6 +159,7 @@ export function GuidePanel({ id, guide }: { id: string; guide: Guide }) {
                   : round.type === "tokens" ? t("按顺序转出魔方下面这几步。")
                   : round.type === "repeat" ? t("不看箭头，右手公式连做遍数：{n}。", { n: round.times })
                   : guide.done ? t("拼好了。")
+                  : round.type === "case" ? <>{guide.round === 0 ? t("先跟着箭头做。") : t("这次自己来，卡住了就看提示。")} {guide.caseGoal}</>
                   : guide.midway && !guide.hinting ? t("公式做到一半，前面拼好的会暂时散开。别停，把它做完。")
                   : <>{guide.round === 0 ? t("先跟着箭头做。") : t("这次自己来，卡住了就看提示。")} {leftText(round.stage, guide.left, guide.order)}</>}</p>
                 {guide.hinting && guide.hintText && !guide.done && <p class="tip">{guide.hintText()}{guide.hintWhy && <><br />{guide.hintWhy()}</>}</p>}

@@ -6,20 +6,21 @@ import { stickers } from "../stage/palette";
 const GREY = "#5a6170";
 
 /** 俯视图：顶面九格加四条侧边，OLL 和 PLL 用 */
-export function TopDiagram({ alg, kind }: { alg: string; kind: "oll" | "pll" }) {
+export function TopDiagram({ alg, kind }: { alg: string; kind: "oll" | "pll" | /** 两步法的第一步，不用看的变灰 */ "cross" | "corners" }) {
   const cells = useMemo(() => {
     const s = demoStart({ order: 3, alg });
-    const paint = (color: number) => (kind === "oll" ? (color === YELLOW ? stickers.hex[YELLOW] : GREY) : stickers.hex[color]);
+    /** mid 是棱所在的那几格 */
+    const paint = (color: number, mid: boolean) => (kind === "cross" && !mid) || (kind === "corners" && mid) ? GREY : (kind === "oll" || kind === "cross" ? (color === YELLOW ? stickers.hex[YELLOW] : GREY) : stickers.hex[color]);
     const out: { x: number; y: number; w: number; h: number; fill: string }[] = [];
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
       const p: Vec3 = [i, 2, j];
-      out.push({ x: 12 + i * 21, y: 12 + j * 21, w: 19, h: 19, fill: paint(s.colorAt(p, U)) });
+      out.push({ x: 12 + i * 21, y: 12 + j * 21, w: 19, h: 19, fill: paint(s.colorAt(p, U), kind === "cross" && (i === 1 || j === 1)) });
     }
     for (let i = 0; i < 3; i++) {
-      out.push({ x: 12 + i * 21, y: 3, w: 19, h: 6, fill: paint(s.colorAt([i, 2, 0], B)) });
-      out.push({ x: 12 + i * 21, y: 76, w: 19, h: 6, fill: paint(s.colorAt([i, 2, 2], F)) });
-      out.push({ x: 3, y: 12 + i * 21, w: 6, h: 19, fill: paint(s.colorAt([0, 2, i], L)) });
-      out.push({ x: 76, y: 12 + i * 21, w: 6, h: 19, fill: paint(s.colorAt([2, 2, i], R)) });
+      out.push({ x: 12 + i * 21, y: 3, w: 19, h: 6, fill: paint(s.colorAt([i, 2, 0], B), i === 1) });
+      out.push({ x: 12 + i * 21, y: 76, w: 19, h: 6, fill: paint(s.colorAt([i, 2, 2], F), i === 1) });
+      out.push({ x: 3, y: 12 + i * 21, w: 6, h: 19, fill: paint(s.colorAt([0, 2, i], L), i === 1) });
+      out.push({ x: 76, y: 12 + i * 21, w: 6, h: 19, fill: paint(s.colorAt([2, 2, i], R), i === 1) });
     }
     return out;
   }, [alg, kind, stickers.clear]);

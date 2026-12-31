@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CASES, DRILLS, drillDone, drillState, withTurn, type DrillSet } from "../src/content/drill";
-import { invertMove } from "../src/core/cube";
-import { parseToken } from "../src/core/notation";
-import { Drill, MASTERED, WINDOW, chooseCase, type Skill } from "../src/stage/drill";
+import { BOTTOM, CASES, DRILLS, DRILL_SETS, drillDone, drillState, withTurn, type DrillSet } from "../src/content/drill";
+import type { AlgCase } from "../src/content/algs";
+import { invertMove, type CubeState } from "../src/core/cube";
+import { parseAlg, parseToken } from "../src/core/notation";
+import { INTERVALS, MASTERED, isDue, practiced, type Skill } from "../src/core/review";
+import { shiftDay } from "../src/core/daily";
+import { Drill, WINDOW, chooseCase } from "../src/stage/drill";
 import type { Stage } from "../src/stage/stage";
 import { FakeStage } from "./fake-stage";
 
@@ -15,8 +18,8 @@ const store = vi.hoisted(() => {
   return data;
 });
 const rng = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-const setup = (set: DrillSet = "f2l", group = "") => {
-  const stage = new FakeStage(), drill = new Drill();
+const setup = (set: DrillSet = "f2l", group = "", now?: () => Date) => {
+  const stage = new FakeStage(), drill = new Drill(now);
   drill.open(set, group);
   drill.attach(stage as unknown as Stage);
   return { stage, drill };
@@ -40,11 +43,11 @@ beforeEach(() => store.clear());
 describe("公式随机练习出题", () => {
   it.each(Object.keys(DRILLS) as DrillSet[])("%s 每种情况都没做完，照公式能做完", (set) => {
     const random = rng(7);
-    for (const item of CASES[set]) for (let i = 0; i < 25; i++) {
+    for (const item of [...CASES[set], ...(set === "f2l" ? BOTTOM : [])]) for (let i = 0; i < 25; i++) {
       const { state, solution } = drillState(set, item, random);
-      expect(drillDone(set, state), item.id).toBe(false);
+      expect(drillDone(set, state, item), item.id).toBe(false);
       for (const x of solution) state.apply(parseToken(x, 3));
-      expect(drillDone(set, state), item.id).toBe(true);
+      expect(drillDone(set, state, item), item.id).toBe(true);
     }
   });
   it("公式里的每一步都有对应的按键", () => {
@@ -131,7 +134,101 @@ describe("公式随机练习", () => {
     expect(drill.phase).toBe("done");
   });
   it("网址里的范围写错时用第一组", () => {
-    expect(setup("pll", "nope").drill.group.id).toBe("edges");
+    expect(setup("pll", "nope").drill.group.id).toBe("two");
     expect(setup("oll", "all").drill.group.items.length).toBe(57);
+  });
+});
+
+describe("两步法", () => {
+  /** 先判断用哪条：转顶层试一遍，看谁能做完这一步 */
+  const solveStep = (set: DrillSet, state: CubeState, items: AlgCase[]) => {
+    for (const item of items) for (const turn of ["", "U", "U2", "U'"]) {
+      const c = state.clone().applyAll(parseAlg(`${turn} ${item.alg}`, 3));
+      for (const last of ["", "U", "U2", "U'"]) {
+        const d = c.clone().applyAll(parseAlg(last, 3));
+        if (drillDone(set, d, item)) return d;
+      }
+    }
+    return null;
+  };
+  it("只用这 16 条，随便什么顶层都能复原", () => {
+    const random = rng(21), [oll, pll] = [DRILLS.oll.starter!.items, DRILLS.pll.starter!.items];
+    expect([oll.length, pll.length]).toEqual([10, 6]);
+    const { items } = { items: CASES.oll.filter((c) => c.id.startsWith("oll-")) };
+    for (const item of items) for (let i = 0; i < 4; i++) {
+      let s = drillState("oll", item, random).state;
+      const cross = (c: CubeState) => drillDone("oll", c, oll[0]);
+      const corners = (c: CubeState) => drillDone("pll", c, pll[0]);
+      if (!cross(s)) s = solveStep("oll", s, oll.filter((c) => c.step))!;
+      if (!drillDone("oll", s)) s = solveStep("oll", s, oll.filter((c) => !c.step))!;
+      if (!corners(s)) s = solveStep("pll", s, pll.filter((c) => c.step))!;
+      const turned = ["", "U", "U2", "U'"].map((x) => s.clone().applyAll(parseAlg(x, 3)));
+      expect(turned.some((c) => c.isSolved()) || !!solveStep("pll", s, pll.filter((c) => !c.step)), item.id).toBe(true);
+    }
+  });
+  it("只做到一半的题，不会一开始就算做完，也不要求多做", () => {
+    const { drill } = setup("oll", "two");
+    expect(drill.group.items.filter((c) => c.step === "cross").length).toBe(3);
+    // 全部里只有 57 条，不会把两步法的重复算进去
+    expect(drill.groups.at(-1)!.items.length).toBe(57);
+  });
+});
+
+describe("隔天复习", () => {
+  const day = "2026-12-31", ms = 5000;
+  const known = (): Skill => [1, 2, 3].reduce<Skill>((s) => practiced(s, false, ms, day), { n: 0, streak: 0 });
+  it("记住以后第二天再考，按时做对就越隔越久，最多三十天", () => {
+    let s = known(), today = day;
+    expect([s.streak, s.due]).toEqual([3, "2027-01-01"]);
+    for (const gap of [3, 7, 14, 30, 30]) {
+      today = s.due!;
+      expect([isDue(s, shiftDay(today, -1)), isDue(s, today)]).toEqual([false, true]);
+      s = practiced(s, false, ms, today);
+      expect(s.due).toBe(shiftDay(today, gap));
+    }
+    expect(INTERVALS.at(-1)).toBe(30);
+  });
+  it("没到日子多练不会推后；晚几天来从来的那天算起；忘了就重新学", () => {
+    const s = known();
+    expect(practiced(s, false, ms, day).due).toBe(s.due);
+    expect(practiced(s, false, ms, "2027-01-10").due).toBe("2027-01-13");
+    const lost = practiced(s, true, ms, "2027-01-01");
+    expect([lost.streak, lost.due, lost.level, lost.best]).toEqual([0, undefined, undefined, ms]);
+  });
+  it("上线前记住的进度还在，先考一次再排日子", () => {
+    const old: Skill = { n: 5, streak: 4, best: 3000 };
+    expect(isDue(old, day)).toBe(true);
+    expect(practiced(old, false, ms, day)).toEqual({ n: 6, streak: 5, best: 3000, level: 0, due: "2027-01-01" });
+  });
+  it("过了一天，几套里该复习的都会出现，做完就清空", async () => {
+    let now = new Date(2026, 11, 31, 22);
+    store.set("twist:drill", JSON.stringify({ "f2l-3": known(), "two-T": known(), "oll-27": known(), "pll-H": { n: 2, streak: 1 } }));
+    const { stage, drill } = setup("f2l", "", () => now);
+    expect(drill.due).toEqual([]);
+    drill.open("f2l", "review");
+    expect(drill.phase).toBe("clear");
+    drill.input("R");
+    expect(drill.state.isSolved()).toBe(true);
+    now = new Date(2027, 0, 1, 7);
+    expect(drill.due.map((c) => c.id).sort()).toEqual(["f2l-3", "oll-27", "two-T"]);
+    drill.next();
+    const seen: string[] = [];
+    while (drill.phase !== "clear") {
+      expect(CASES[drill.set]).toContain(drill.item);
+      seen.push(drill.item.id);
+      if (drill.item.id === "oll-27") { drill.hint(); await follow(drill); }
+      else solo(drill, stage);
+      expect(drill.nextIn).toBe(seen.at(-1) === "oll-27" ? null : 3);
+      drill.next();
+    }
+    expect(seen.sort()).toEqual(["f2l-3", "oll-27", "two-T"]);
+    expect([saved()["oll-27"].streak, saved()["f2l-3"].due]).toEqual([0, "2027-01-04"]);
+    // 离开复习，回到普通练习
+    drill.open("oll", "two");
+    expect([drill.reviewing, drill.phase, drill.set]).toEqual([false, "ready", "oll"]);
+  });
+  it("复习里的每种情况都找得到是哪一套", () => {
+    const all = DRILL_SETS.flatMap((s) => CASES[s].map((c) => c.id));
+    expect(new Set(all).size).toBe(all.length);
   });
 });

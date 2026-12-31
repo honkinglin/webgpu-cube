@@ -113,4 +113,45 @@ describe("随机练习", () => {
     expect(g.midway).toBe(false);
     expect(parseAlg("R2", 3)).toHaveLength(1);
   });
+  it.each(["cfop/overview", "cfop/f2l", "cfop/oll", "cfop/pll"])("%s 三轮都能做完；转到一半要提示会从头来，转错会退回", async (id) => {
+    for (let run = 0; run < 12; run++) {
+      const { g } = practice(id);
+      expect(g.hinting).toBe(true);
+      for (let r = 0; r < 3; r++) {
+        if (r === 1) {
+          // 不看提示随便转不会被拦
+          press(g, "R U F");
+          const free = g.done;
+          if (!free) {
+            g.askHint();
+            expect(g.cursor).toBe(0);
+            const want = g.tokens[0], before = JSON.stringify(g.state.cubies.map((q) => [q.home, q.pos]));
+            g.input(want.startsWith("D") ? "L" : "D");
+            expect(g.message?.good).toBe(false);
+            if (run === 0) { await idle(g); expect(JSON.stringify(g.state.cubies.map((q) => [q.home, q.pos]))).toBe(before); }
+            else { g.restart(); }
+          }
+        }
+        for (let i = 0; i < 80 && !g.done; i++) { if (!g.hinting) g.askHint(); g.help(); }
+        expect(g.done).toBe(true);
+        if (r < 2) g.nextRound();
+      }
+      expect(g.passed).toBe(true);
+    }
+  });
+  it("二阶底层：公式中途碰巧多拼好一块，做完整条也不会被当成转乱", () => {
+    const random = Math.random;
+    try {
+      for (const start of [10, 19, 31, 57]) for (let k = 0; k < 40; k++) {
+        let seed = (start + k) * 7919;
+        Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+        const { g } = practice("2x2/first-layer");
+        for (let r = 0; r < 3; r++) {
+          for (let i = 0; i < 120 && !g.done; i++) { if (!g.hinting) g.askHint(); expect(g.busy).toBe(false); g.help(); }
+          expect(g.done).toBe(true);
+          if (r < 2) g.nextRound();
+        }
+      }
+    } finally { Math.random = random; }
+  });
 });

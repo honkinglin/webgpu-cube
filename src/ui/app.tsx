@@ -125,6 +125,7 @@ export function App() {
   useLayoutEffect(() => {
     if (!drilling) return;
     const [set, group = ""] = route.rest.split("/");
+    if (set === "review") return drill.open(drill.set, set);
     drill.open((["f2l", "oll", "pll"] as DrillSet[]).find((s) => s === set) ?? "f2l", group);
   }, [route]);
   // 练习和演示共用一个舞台，切换页面时交接（要早于子组件的 useEffect）
@@ -173,7 +174,7 @@ export function App() {
           {playing && !history && <Result key="play" session={session} onWin={() => stage.celebrate()} />}
           {dueling && <Result key="duel" session={duel} duel={duel} onWin={() => stage.celebrate()} />}
           {today && <Result key="daily" session={daily} daily={daily} onWin={() => stage.celebrate()} />}
-          {home ? <Home daily={daily} /> : today ? <PlayDeck key="daily" session={daily} challenge={{ title: formatDate(new Date(`${daily.day}T00:00`), { month: "long", day: "numeric" }), done: !!daily.result }} /> : dueling ? <PlayDeck key="duel" session={duel} challenge={{ title: duel.friend ? t("{n} 阶", { n: duel.order }) : "", done: !!duel.mine }} /> : playing ? <PlayDeck session={session} /> : solving ? <ScanDeck scan={scan} /> : testing ? <ExamDeck exam={exam} /> : drilling ? <DrillDeck drill={drill} /> : guided ? <GuideDeck guide={guide} /> : <PlayerDeck player={player} />}
+          {home ? <Home daily={daily} due={drill.due.length} /> : today ? <PlayDeck key="daily" session={daily} challenge={{ title: formatDate(new Date(`${daily.day}T00:00`), { month: "long", day: "numeric" }), done: !!daily.result }} /> : dueling ? <PlayDeck key="duel" session={duel} challenge={{ title: duel.friend ? t("{n} 阶", { n: duel.order }) : "", done: !!duel.mine }} /> : playing ? <PlayDeck session={session} /> : solving ? <ScanDeck scan={scan} /> : testing ? <ExamDeck exam={exam} /> : drilling ? <DrillDeck drill={drill} /> : guided ? <GuideDeck guide={guide} /> : <PlayerDeck player={player} />}
         </section>
         {!home && <aside class="panel" aria-label={t(solving ? msg("复原手上的魔方") : testing ? msg("毕业关") : drilling ? msg("公式练习") : today ? msg("每日挑战") : dueling ? msg("朋友的打乱") : NAV.find(([v]) => v === route.view)![1])}>
           {playing && (history ? <RecordsPanel session={session} /> : <PlayPanel session={session} daily={daily} />)}

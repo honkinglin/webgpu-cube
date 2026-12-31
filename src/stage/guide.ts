@@ -2,7 +2,9 @@ import { COLOR_NAMES, CubeState, WHITE, invertMove, isRotation, pieceKind, type 
 import { follow, followStrict } from "../core/coach";
 import { invertMoves, parseAlg, parseToken, tokenize } from "../core/notation";
 import { msg, t } from "../i18n/t";
+import type { AlgCase } from "../content/algs";
 import { demoStart } from "../content/demo";
+import { drillDone, drillState, goalOf, maskOf, type DrillSet } from "../content/drill";
 import { GUIDES, guideOrder, type GuideStep, type Option } from "../content/guides";
 import type { MaskName } from "../core/masks";
 import { learnHold, practiceState, randomTap, randomTokens, tapMatches, type TapTarget } from "../content/practice";
@@ -51,6 +53,8 @@ export class Guide extends Store {
   private locked = false;
   /** 随机练习里记着做到哪了 */
   private tracker: Tracker | null = null;
+  /** 公式题：考哪种情况、开始的样子和做法 */
+  private deal: { item: AlgCase; start: CubeState; solution: string[]; moved: boolean } | null = null;
   private places: Record<string, number> = readLocal("guide", {});
 
   get step(): GuideStep | undefined { return this.steps[this.at]; }
@@ -70,6 +74,14 @@ export class Guide extends Store {
     const g = this.goal;
     if (g?.type === "solve" && this.order === 4) return g.parity || [0, 4, 5].includes(g.stage);
     return g?.type === "solve" ? g.stage === 2 || g.stage === 3 : this.tokens.some((t) => /^[xyz]/.test(t));
+  }
+  /** 提速课的公式要用到的按键 */
+  get wide() { return this.id === "cfop/oll"; }
+  get slice() { return this.id === "cfop/pll"; }
+  /** 公式题要做成什么样 */
+  get caseGoal() {
+    const g = this.goal;
+    return g?.type === "case" && this.deal ? t(goalOf(g.set, this.deal.item)) : "";
   }
   private get arrow() {
     const s = this.step;
@@ -172,6 +184,7 @@ export class Guide extends Store {
     this.hintText = null;
     this.hintWhy = null;
     this.tracker = null;
+    this.deal = null;
     if (g.type === "tap") {
       this.load(learnHold().applyAll(scramble(3)));
       this.tap = randomTap(this.state, g.kind);
@@ -181,6 +194,12 @@ export class Guide extends Store {
     } else if (g.type === "repeat") {
       if (this.round === 0) this.load(learnHold());
       this.tokens = tokenize(Array(g.times).fill(g.alg).join(" "));
+    } else if (g.type === "case") {
+      const item = g.items[Math.floor(Math.random() * g.items.length)];
+      const { state, solution } = drillState(g.set, item);
+      this.deal = { item, start: state.clone(), solution, moved: false };
+      this.load(state, maskOf(g.set, item));
+      if (this.round === 0) this.askHint();
     } else {
       this.load(practiceState(g.stage, g.left, Math.random, this.order, g.parity), (this.order === 4 ? PRACTICE_MASK_4 : PRACTICE_MASK)[g.stage]);
       this.tracker = new Tracker(this.state, this.order === 3 && g.stage === 0);
@@ -251,6 +270,15 @@ export class Guide extends Store {
       this.hintText = plan.title;
       this.hintWhy = plan.why;
       this.stage?.setFocus(plan.focus);
+    } else if (g?.type === "case") {
+      const deal = this.deal!;
+      // 公式要从头做，转过的先还原
+      if (deal.moved) this.load(deal.start.clone(), maskOf(g.set, deal.item));
+      deal.moved = false;
+      this.tokens = deal.solution;
+      this.cursor = 0;
+      this.hintText = () => t(deal.item.name);
+      this.message = null;
     }
     this.hinting = true;
     this.refresh();
@@ -276,6 +304,7 @@ export class Guide extends Store {
     const s = this.step;
     const g = this.goal;
     if (g?.type === "solve") return this.onFreeMove(move, g.stage);
+    if (g?.type === "case") return this.onCaseMove(move, g.set);
     if (!this.tokens[this.cursor] || !s) return;
     const next = followStrict(this.tokens, this.cursor, move, this.order);
     if (!next) return void this.bounce(move, this.explain(move));
@@ -307,6 +336,23 @@ export class Guide extends Store {
         this.tokens = [];
         this.stage?.setFocus([]);
       }
+    }
+    this.refresh();
+  }
+
+  /** 公式题：不看提示时随便转，只看最后有没有做成 */
+  private onCaseMove(move: Move, set: DrillSet) {
+    if (this.hinting) {
+      const next = followStrict(this.tokens, this.cursor, move, 3);
+      if (!next) return void this.bounce(move, this.explain(move));
+      this.tokens = next.tokens;
+      this.cursor = next.cursor;
+    }
+    this.deal!.moved = true;
+    if (drillDone(set, this.state, this.deal!.item)) {
+      this.hinting = false;
+      this.tokens = [];
+      this.succeed("");
     }
     this.refresh();
   }

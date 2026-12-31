@@ -40,7 +40,16 @@ export class Tracker {
       this.safe = [fresh];
     } else if (now === this.step && !(state.n === 2 && now === 2 && remaining(state, 2) > this.left))
       // 二阶没有中心，底层拼到一半时认不出散没散，用拼好的块数来判断
-      this.safe = [...this.safe.slice(state.n === 4 ? -9 : -5), fresh];
+      this.safe = [...this.safe.slice(state.n === 4 ? -9 : state.n === 2 ? -30 : -5), fresh];
+    // 公式转到一半时，拼好的块数可能碰巧更多。整条做完以后，以眼前的样子为准
+    else if (state.n === 2 && now === 2 && this.safe.some((s) => this.finished(s))) this.safe = [fresh];
+  }
+
+  /** 从那一刻的提示开始，刚好整条做完 */
+  private finished({ state, moves }: Safe) {
+    const h = nextHint(state, this.fullFlower);
+    // 末尾多放一步，用来分清是做完了还是对不上
+    return !h.done && followAll([...h.tokens, "x"], moves, state.n)?.cursor === h.tokens.length;
   }
 
   /** 接下来该怎么转。已经在做公式就接着做，认不出在做什么时返回 null */

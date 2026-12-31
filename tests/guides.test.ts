@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ALL_LESSONS } from "../src/content/courses";
+import { OLL, PLL } from "../src/content/algs";
 import { demoStart } from "../src/content/demo";
 import { GUIDES, guideOrder } from "../src/content/guides";
 import { practiceState, randomTap, tapMatches } from "../src/content/practice";
 import { ALG_4, left4, stage4 } from "../src/core/coach4";
 import { ALG, followAll, nextHint, remaining, stageOf, stagesFor, stepsFor } from "../src/core/coach";
-import { F, CUBE2_CHECK, CUBE4_CHECK, GREEN_ORANGE_CHECK, TOP_LAYER_CHECK } from "./helpers";
+import { drillDone, type DrillSet } from "../src/content/drill";
+import { F, CFOP_CHECK, CUBE2_CHECK, CUBE4_CHECK, GREEN_ORANGE_CHECK, TOP_LAYER_CHECK } from "./helpers";
 import { parseAlg, tokenize } from "../src/core/notation";
 import { scramble } from "../src/core/scramble";
 import { MASKS } from "../src/core/masks";
@@ -127,6 +129,26 @@ describe("傻瓜式课程", () => {
   it("后五课写到的图案与画面一致", () => TOP_LAYER_CHECK());
   it("二阶三课写到的图案与画面一致", () => CUBE2_CHECK());
   it("四阶四课写到的图案与画面一致", () => CUBE4_CHECK());
+  it("提速四课写到的图案与画面一致", () => CFOP_CHECK());
+  it("提速四课的跟转开始时没做完，做完就到位", () => {
+    for (const { id, s, name } of steps) {
+      if (!id.startsWith("cfop") || s.kind !== "turn" || s.demo.fromSolved || s.demo.base) continue;
+      const c = start(s, id), before = view(c, s.demo.mask);
+      c.applyAll(parseAlg(s.demo.alg, 3));
+      const set = ({ "cfop/overview": "f2l", "cfop/f2l": "f2l", "cfop/oll": "oll", "cfop/pll": "pll" } as Record<string, DrillSet>)[id];
+      expect(drillDone(set, c), name).toBe(true);
+      expect(view(c, s.demo.mask), name).not.toBe(before);
+    }
+  });
+  it("提速课里分开学的两段，接起来就是整条公式", () => {
+    const alg = (id: string, t: string) => GUIDES[id].find((s) => s.title.startsWith(t))!.demo;
+    for (const [id, a, b, whole] of [["cfop/pll", "有眼睛，前一半", "有眼睛，后一半", "有眼睛，连起来"], ["cfop/f2l", "先拆开", "再从右边放", "别的情况"]]) {
+      expect(`${alg(id, a).alg} ${alg(id, b).alg}`).toBe(alg(id, whole).alg);
+      expect(view(demoStart({ order: 3, ...alg(id, a) }))).toBe(view(demoStart({ order: 3, ...alg(id, whole) })));
+    }
+    expect(`${alg("cfop/pll", "没有眼睛，前一半").alg} ${alg("cfop/pll", "没有眼睛，后一半").alg}`).toBe(PLL.find((c) => c.id === "pll-Y")!.alg);
+    expect(tokenize(OLL.find((c) => c.id === "oll-25")!.alg).slice(1)).toEqual(tokenize(OLL.find((c) => c.id === "oll-24")!.alg).slice(0, -1));
+  });
   it("分段练习首尾相接，接起来就是整条公式", () => {
     for (const [id, alg] of [["3x3/middle", ALG.midRight], ["3x3/yellow-face", ALG.sune], ["3x3/top-corners", ALG.corners], ["3x3/top-edges", ALG.edges], ["4x4/edges", ALG_4.pair], ["4x4/parity", ALG_4.flip]]) {
       const n = orderOf(id), parts = GUIDES[id].filter((s) => /半段：|第.段：/.test(s.title));

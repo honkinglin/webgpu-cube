@@ -182,3 +182,68 @@ export function CUBE4_CHECK() {
     expect([c.colorAt([1, 3, 3], F), c.colorAt([1, 3, 0], B), c.colorAt([0, 3, 1], L)]).toEqual([BLUE, GREEN, RED]);
   }
 }
+
+/** 提速四课：核对正文描述的位置、颜色和图案 */
+export function CFOP_CHECK() {
+  type P = [number, number, number];
+  const L = 1, B = 5, RED = 0, BLUE = 5;
+  const first = (t: string) => at("cfop/overview", t);
+  expect([first("白色朝上").colorAt([1, 2, 2], U), first("白色朝上").colorAt([1, 2, 2], F)]).toEqual([WHITE, GREEN]);
+  expect([first("在中层，白色朝右").colorAt([2, 1, 2], R), first("在中层，白色朝右").colorAt([2, 1, 2], F)]).toEqual([WHITE, GREEN]);
+  for (const t of ["在中层，白色朝左", "这块白棱"]) expect([first(t).colorAt([0, 1, 2], L), first(t).colorAt([0, 1, 2], F)]).toEqual([WHITE, GREEN]);
+  expect(first("在顶层，白色朝着你").colorAt([1, 2, 2], F)).toBe(WHITE);
+  expect(first("在中层，白色朝着你").colorAt([2, 1, 2], F)).toBe(WHITE);
+
+  // 角的白色朝哪面，棱在哪里、顶上什么颜色
+  const pair = (t: string, white: number, edge: P, up?: number) => {
+    const c = at("cfop/f2l", t), q = c.cubies.find((x) => String(x.pos) === String(edge))!;
+    expect(c.colorAt([2, 2, 2], white), t).toBe(WHITE);
+    expect(c.stickers(q).map((x) => x.color).sort(), t).toEqual([ORANGE, GREEN]);
+    if (up !== undefined) expect(c.colorAt(edge, U), t).toBe(up);
+  };
+  pair("第一种", R, [1, 2, 0]); pair("第二种", F, [0, 2, 1]);
+  pair("第三种", F, [2, 2, 1], GREEN); pair("第四种", R, [1, 2, 2], ORANGE);
+  pair("不看箭头", F, [2, 2, 1], GREEN);
+  pair("这是哪一种", R, [1, 2, 0], GREEN);
+  for (const t of ["别的情况", "先拆开"]) pair(t, R, [2, 2, 1], GREEN);
+  pair("再从右边放", R, [1, 2, 0], GREEN);
+  pair("白色朝上", U, [2, 2, 1]); pair("卡在槽里", U, [2, 1, 2]);
+
+  const O = (t: string) => at("cfop/oll", t);
+  const cross = (t: string) => ([[1, 2, 0], [2, 2, 1], [1, 2, 2], [0, 2, 1]] as P[]).map((p) => (O(t).colorAt(p, U) === YELLOW ? 1 : 0)).join("");
+  expect(cross("一字")).toBe("0101");
+  for (const t of ["拐角", "该用哪一条"]) expect(cross(t)).toBe("1001");
+  expect(cross("一个点")).toBe("0000");
+  // 四个角的黄色朝哪面：左前、右前、右后、左后
+  const faces = (t: string) => ([[0, 2, 2], [2, 2, 2], [2, 2, 0], [0, 2, 0]] as P[]).map((p) => {
+    const c = O(t);
+    return "RLUDFB"[c.stickers(c.cubies.find((q) => String(q.pos) === String(p))!).find((x) => x.color === YELLOW)!.face];
+  }).join("");
+  expect(faces("小鱼一").slice(0, 2)).toBe("UF");
+  expect(faces("鱼头该放在哪").slice(0, 2)).toBe("UF");
+  expect([faces("小鱼二")[2], faces("小鱼二")[0]]).toEqual(["U", "F"]);
+  for (const t of ["小鱼一", "小鱼二"]) expect(faces(t).match(/U/g)!.length).toBe(1);
+  expect(faces("没有黄角，前后")).toBe("FFBB");
+  const left = faces("没有黄角，左面");
+  expect([left[0], left[3], left.includes("U"), left[1] === left[2]]).toEqual(["L", "L", false, false]);
+  expect(faces("两个黄角在前排")).toBe("UUBB");
+  expect(faces("两个黄角在右边")).toBe("FUUB");
+  expect(faces("两个黄角在对角").slice(0, 3)).toBe("UFU");
+
+  const rows: [number, P[]][] = [[F, [[0, 2, 2], [1, 2, 2], [2, 2, 2]]], [R, [[2, 2, 2], [2, 2, 1], [2, 2, 0]]], [B, [[2, 2, 0], [1, 2, 0], [0, 2, 0]]], [L, [[0, 2, 0], [0, 2, 1], [0, 2, 2]]]];
+  const row = (t: string) => rows.map(([f, ps]) => ps.map((p) => at("cfop/pll", t).colorAt(p, f)));
+  const eyes = (t: string) => row(t).map((r) => r[0] === r[2]);
+  for (const t of ["先找眼睛", "有眼睛，前一半", "有眼睛，连起来", "该用哪一条换角"]) expect(eyes(t), t).toEqual([false, false, false, true]);
+  expect(row("该用哪一条换角")[3][0]).toBe(RED);
+  expect(eyes("没有眼睛，前一半")).toEqual([false, false, false, false]);
+  const bars = (t: string) => row(t).map((r) => new Set(r).size === 1);
+  for (const [t, mid] of [["三条棱轮换，去右面", ORANGE], ["三条棱轮换，去左面", RED], ["前面那块该去哪", RED]] as const) {
+    expect(bars(t), t).toEqual([false, false, true, false]);
+    expect(row(t)[0], t).toEqual([GREEN, mid, GREEN]);
+    expect([row(t)[1][0], row(t)[3][0]]).toEqual([ORANGE, RED]);
+  }
+  const across = row("没有拼好的面：都和对面换"), beside = row("没有拼好的面：都和旁边换");
+  expect([across[0][1], bars("没有拼好的面：都和对面换").some(Boolean)]).toEqual([BLUE, false]);
+  expect(across.map((r, i) => r[1] === across[(i + 2) % 4][0])).toEqual([true, true, true, true]);
+  expect([beside[0][1] === beside[3][0], beside[3][1] === beside[0][0], beside[1][1] === beside[2][0], beside[2][1] === beside[1][0]]).toEqual([true, true, true, true]);
+}
