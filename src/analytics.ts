@@ -6,7 +6,7 @@ export function pageOf(hash: string): { route: string; path: string } {
   const lesson = /^\/learn\/([\w-]+\/[\w-]+)(\/text)?$/.exec(path);
   if (lesson) return { route: `/learn/[lesson]${lesson[2] ?? ""}`, path };
   if (/^\/algs\/[\w-]+$/.test(path)) return { route: "/algs/[set]", path };
-  const view = /^\/(play|learn|algs)(\/|$)/.exec(path);
+  const view = /^\/(play|solve|learn|algs)(\/|$)/.exec(path);
   const page = view ? `/${view[1]}` : "/";
   return { route: page, path: page };
 }

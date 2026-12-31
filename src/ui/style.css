@@ -217,6 +217,48 @@ main { height: 100%; --side: 25rem; }
 .guide-deck { display: grid; gap: .6rem; justify-items: center; }
 .guide-tokens { display: grid; gap: .35rem; justify-items: center; max-width: min(100%, 40rem); padding: .6rem .9rem; background: var(--panel); border-radius: .9rem; box-shadow: inset 0 1px 0 var(--shine); }
 
+/* —— 复原手上的魔方 —— */
+.view-solve main { --side: 27rem; }
+.panel-body.scan { gap: 1.1rem; }
+.scan h1 { font-size: 1.75rem; }
+.scan-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; }
+.scan-head .tray { background: var(--wash); }
+.scan-head .tray > button { padding: 0 .75rem; }
+.scan-faces { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .35rem; }
+.scan-faces button { position: relative; padding: .3rem; border-radius: .6rem; background: var(--wash); }
+.scan-faces button:hover { background: var(--raise-hover); }
+.scan-faces [aria-current] { background: var(--yellow); }
+.mini-face { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: .1rem; padding: .15rem; border-radius: .35rem; background: var(--plastic); }
+.mini-face i { aspect-ratio: 1; border-radius: .15rem; background: var(--sticker); }
+.mini-face .blank { background: #4a5160; }
+/* 有问题的面和格子都用感叹号标出，不只靠颜色 */
+.scan-faces .bad::after, .scan-grid .bad::after { content: "!"; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: #b3122a; color: #fff; font: 700 1rem/1 var(--body); box-shadow: 0 0 0 .15rem #fff; }
+.scan-faces .bad::after { position: absolute; right: -.2rem; top: -.35rem; width: 1.1rem; height: 1.1rem; font-size: .8125rem; }
+.scan-hold { display: grid; gap: .15rem; font-size: 1.0625rem; }
+.scan-hold strong { font-size: .9375rem; font-weight: 500; color: var(--ink-soft); }
+.scan-hold p { font-weight: 600; line-height: 1.5; min-height: 3em; }
+.scan-entry { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: .75rem; align-items: stretch; }
+.scan-grid { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); align-self: center; gap: .3rem; padding: .45rem; background: var(--plastic); border-radius: .9rem; box-shadow: inset 0 1px 0 rgb(255 255 255 / .1); }
+.scan-grid button { display: grid; place-items: center; aspect-ratio: 1; border-radius: .55rem; background: var(--sticker); box-shadow: inset 0 -.2rem 0 rgb(0 0 0 / .2), inset 0 .1rem 0 rgb(255 255 255 / .28); }
+.scan-grid .blank { background: #3a414e; box-shadow: inset 0 .15rem 0 rgb(0 0 0 / .35); }
+.scan-grid [aria-pressed="true"] { outline: .22rem solid var(--yellow); outline-offset: .06rem; z-index: 1; }
+.palette { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.palette .sticker-key { aspect-ratio: auto; min-height: 3.25rem; display: grid; align-content: center; justify-items: center; line-height: 1.25; font-size: 1.0625rem; }
+.palette b { font-weight: 600; }
+.palette small { font-size: .8125rem; font-weight: 500; }
+.palette .sticker-key:disabled { opacity: .5; }
+.scan-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.scan-nav > .button:first-child { flex: 1 1 10rem; min-height: 3.25rem; font-size: 1.125rem; }
+.scan-entry ~ .scan-nav { position: sticky; bottom: 0; z-index: 2; padding: .4rem 0 .5rem; background: var(--panel); }
+.scan > .link { justify-self: start; padding-block: 0; }
+.scan-problems { display: grid; gap: .5rem; padding: .9rem 1rem; border-radius: .8rem; background: var(--wash); border-left: .3rem solid #d3162f; }
+.scan-problems h2 { font-size: 1.0625rem; }
+.scan-problems ul { display: grid; gap: .5rem; font-size: .9375rem; line-height: 1.55; }
+.scan-problems .link { padding: 0; font-weight: 600; }
+.scan-turn { display: flex; align-items: center; gap: 1rem; }
+.scan-turn p { font-size: 1.0625rem; font-weight: 500; line-height: 1.5; }
+.scan-token { flex: none; display: grid; place-items: center; min-width: 4.5rem; height: 4.5rem; padding: 0 .75rem; border-radius: 1rem; background: var(--yellow); color: var(--plastic); font-size: 2.25rem; font-weight: 700; box-shadow: inset 0 -.25rem 0 var(--yellow-edge); }
+
 /* —— 公式库 —— */
 .alg-group { display: grid; gap: .5rem; }
 .alg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .25rem; margin: 0 -.5rem; }
@@ -302,6 +344,13 @@ main { height: 100%; --side: 25rem; }
   .deck > .confetti { width: 100%; }
   .deck > .result { inset: auto .75rem .75rem; width: auto; }
   h1 { font-size: 1.9rem; }
+  .view-solve .deck { padding-bottom: .25rem; }
+  .view-solve .stage-host { height: 27svh; }
+  .panel-body.scan { gap: .8rem; padding: .9rem 1rem 1.5rem; }
+  .scan h1 { font-size: 1.375rem; }
+  .scan-hold p { min-height: 0; }
+  .scan-head .tray > button { height: 2rem; }
+  .palette .sticker-key { min-height: 2.9rem; }
   .guided .deck { padding-bottom: .5rem; }
   .guided .stage-host { height: 31svh; }
   .guided .panel-body { padding: .9rem 1rem 1.5rem; gap: .8rem; min-height: 0; }

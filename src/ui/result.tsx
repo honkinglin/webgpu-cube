@@ -7,7 +7,7 @@ import { useStore } from "../stage/store";
 import { formatTime } from "./text";
 
 /** 贴纸形状的彩纸，落完自动停 */
-function Confetti() {
+export function Confetti() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current!, g = canvas.getContext("2d");

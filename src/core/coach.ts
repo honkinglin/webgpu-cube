@@ -108,7 +108,9 @@ const TURN = (face: string, k: number) => ["", face, `${face}2`, `${face}'`][k];
 const ORDER = [0, 1, 3, 2];
 const join = (...parts: string[]) => parts.filter(Boolean).join(" ");
 const cost = (alg: string) => tokenize(alg).length;
-const nameOf = (ctx: Ctx, q: Cubie) => ctx.s.stickers(q).map((x) => t(COLOR_NAMES[x.color])).reduce((a, b) => t("{a}{b}", { a, b }));
+/** 小块的叫法，例如“白绿” */
+export const pieceName = (colors: number[]) => colors.map((c) => t(COLOR_NAMES[c])).reduce((a, b) => t("{a}{b}", { a, b }));
+const nameOf = (ctx: Ctx, q: Cubie) => pieceName(ctx.s.stickers(q).map((x) => x.color));
 
 /** 从白底标准朝向推出六面配色，再绕竖轴转 j 次 */
 function whiteDown(j: number): Colors {

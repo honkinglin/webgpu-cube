@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { GUIDES } from "../content/guides";
 import { Guide } from "../stage/guide";
 import { Player } from "../stage/player";
+import { Scan } from "../stage/scan";
 import { Session } from "../stage/session";
 import { Stage } from "../stage/stage";
 import { sound } from "../stage/sound";
@@ -12,6 +13,7 @@ import { LearnPanel } from "./learn";
 import { GuideDeck, GuidePanel } from "./guide";
 import { Attract, Home } from "./home";
 import { PlayDeck, PlayPanel } from "./play";
+import { ScanDeck, ScanPanel } from "./scan";
 import { PlayerDeck } from "./player";
 import { Result } from "./result";
 import { i18n } from "../i18n";
@@ -21,12 +23,13 @@ const stage = new Stage();
 const session = new Session();
 const player = new Player();
 const guide = new Guide();
+const scan = new Scan();
 const attract = new Attract();
 
-type View = "home" | "play" | "learn" | "algs";
+type View = "home" | "play" | "solve" | "learn" | "algs";
 function readRoute(): { view: View; rest: string } {
   const [, view, ...rest] = location.hash.split("/");
-  return { view: view === "learn" || view === "algs" || view === "play" ? view : "home", rest: rest.join("/") };
+  return { view: view === "learn" || view === "algs" || view === "play" || view === "solve" ? view : "home", rest: rest.join("/") };
 }
 
 const NAV: [View, string, string][] = [["play", msg("练习"), "#/play"], ["learn", msg("教程"), "#/learn/basics/pieces"], ["algs", msg("公式"), "#/algs/f2l"]];
@@ -71,8 +74,10 @@ export function App() {
   useStore(session);
   useStore(theme);
   useStore(i18n);
+  useStore(scan);
   const playing = route.view === "play";
   const home = route.view === "home";
+  const solving = route.view === "solve";
   // 有傻瓜式版本的课默认走跟转，网址加 /text 看图文版
   const textOnly = route.rest.endsWith("/text");
   const lessonId = textOnly ? route.rest.slice(0, -5) : route.rest;
@@ -92,12 +97,12 @@ export function App() {
   }, []);
   // 练习和演示共用一个舞台，切换页面时交接（要早于子组件的 useEffect）
   useLayoutEffect(() => {
-    const owner = home ? attract : playing ? session : guided ? guide : player;
-    owner.attach(stage);
+    const owner = home ? attract : playing ? session : solving ? scan : guided ? guide : player;
     stage.resetView();
+    owner.attach(stage);
     return () => owner.detach();
-  }, [home, playing, guided]);
-  useEffect(() => stage.showLabels(!home && (!playing || session.coaching)), [home, playing, session.coaching]);
+  }, [home, playing, solving, guided]);
+  useEffect(() => stage.showLabels(!home && (!playing || session.coaching) && (!solving || !!scan.state)), [home, playing, solving, session.coaching, scan.state]);
   useEffect(() => stage.localize(), [i18n.lang]);
   useEffect(() => stage.setScene(theme.current), [theme.current]);
   useEffect(() => {
@@ -122,7 +127,7 @@ export function App() {
         </a>
         <nav class="tray" aria-label={t("主导航")}>
           {NAV.map(([view, name, href]) => (
-            <a key={view} href={view === "learn" ? `#/learn/${lastLesson.current}` : href} aria-current={route.view === view ? "page" : undefined}>{t(name)}</a>
+            <a key={view} href={view === "learn" ? `#/learn/${lastLesson.current}` : href} aria-current={route.view === view || (solving && view === "play") ? "page" : undefined}>{t(name)}</a>
           ))}
         </nav>
         <Tools />
@@ -134,10 +139,11 @@ export function App() {
             {backend && !home && <span class="backend" title={t("当前使用的图形接口")}>{backend}</span>}
           </div>
           {playing && <Result session={session} onWin={() => stage.celebrate()} />}
-          {home ? <Home /> : playing ? <PlayDeck session={session} /> : guided ? <GuideDeck guide={guide} /> : <PlayerDeck player={player} />}
+          {home ? <Home /> : playing ? <PlayDeck session={session} /> : solving ? <ScanDeck scan={scan} /> : guided ? <GuideDeck guide={guide} /> : <PlayerDeck player={player} />}
         </section>
-        {!home && <aside class="panel" aria-label={t(NAV.find(([v]) => v === route.view)![1])}>
+        {!home && <aside class="panel" aria-label={t(solving ? msg("复原手上的魔方") : NAV.find(([v]) => v === route.view)![1])}>
           {playing && <PlayPanel session={session} />}
+          {solving && <ScanPanel scan={scan} />}
           {guided && <GuidePanel id={lessonId} guide={guide} />}
           {route.view === "learn" && !guided && <LearnPanel id={lessonId} player={player} />}
           {route.view === "algs" && <AlgsPanel id={route.rest} player={player} />}

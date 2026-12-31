@@ -52,6 +52,7 @@ export function Home() {
         <a class="button" href={`#/learn/${(next ?? ALL_LESSONS[0]).lesson.id}`}>
           {started ? t("继续学习") : t("从零开始学")}{started && next && <span>{t(next.course.name)}</span>}
         </a>
+        <a class="button quiet" href="#/solve">{t("复原手上的魔方")}<span>{t("二阶和三阶")}</span></a>
         <a class="button quiet" href="#/play">{t("自由练习")}<span>{t("2 到 10 阶")}</span></a>
         <a class="button quiet" href="#/algs/f2l">{t("公式图鉴")}<span>{t("前两层到高阶")}</span></a>
       </nav>

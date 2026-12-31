@@ -43,8 +43,8 @@ export class Stage {
   onMove: ((move: Move, byUser: boolean) => void) | null = null;
   /** 一层转到位时触发，用于音效；被打断而直接生效的不算 */
   onSnap: (() => void) | null = null;
-  /** 点了一下某个小块（没有拖动） */
-  onTap: ((home: Vec3) => void) | null = null;
+  /** 点了一下某个小块（没有拖动），face 是点到的那一面 */
+  onTap: ((home: Vec3, face: number) => void) | null = null;
   onError: ((message: string) => void) | null = null;
   onReady: ((backend: Renderer["backend"]) => void) | null = null;
 
@@ -67,6 +67,7 @@ export class Stage {
   private lastFrame = 0;
   private instances = new Float32Array(0);
   private mask: MaskName = "all";
+  private paint: ((q: Cubie, localFace: number) => number) | null = null;
   private focus = new Set<string>();
   private queue: Job[] = [];
   private active: { axis: Axis; from: number; to: number; angle: number } | null = null;
@@ -161,8 +162,15 @@ export class Stage {
     this.flush();
     this.state = state;
     this.mask = options.mask ?? "all";
+    this.paint = null;
     this.interactive = options.interactive ?? true;
     this.setFocus(options.focus ?? []);
+    this.invalidate();
+  }
+
+  /** 自定义每格的颜色，用于录入实物。换魔方时自动取消 */
+  setPaint(paint: (q: Cubie, localFace: number) => number) {
+    this.paint = paint;
     this.invalidate();
   }
 
@@ -196,10 +204,18 @@ export class Stage {
     while (this.queue.length) this.commit(this.queue.shift()!, true);
   }
 
-  resetView() {
+  resetView() { this.glideTo(HOME_YAW, HOME_PITCH); }
+
+  /** 把某一面转到眼前，稍微偏一点保留立体感 */
+  lookAtFace(face: number) {
+    const side = [Math.PI / 2, -Math.PI / 2, 0, 0, 0, Math.PI][face];
+    this.glideTo(side + (face === 2 || face === 3 ? 0.12 : 0.3), face === 2 ? 1.1 : face === 3 ? -1.1 : 0.32);
+  }
+
+  private glideTo(yaw: number, pitch: number) {
     // 环绕过很多圈时取最近的一圈，避免倒着转回来
-    this.yaw -= Math.round((this.yaw - HOME_YAW) / (Math.PI * 2)) * Math.PI * 2;
-    this.viewTween = { yaw: HOME_YAW, pitch: HOME_PITCH };
+    this.yaw -= Math.round((this.yaw - yaw) / (Math.PI * 2)) * Math.PI * 2;
+    this.viewTween = { yaw, pitch };
     this.invalidate();
   }
 
@@ -321,7 +337,7 @@ export class Stage {
       const p = place([at(q.pos[0]), at(q.pos[1]), at(q.pos[2])]);
       this.instances.set([p[0], p[1], p[2], 1], o + 12);
       for (let f = 0; f < 6; f++)
-        this.instances[o + 16 + f] = !this.state.hasSticker(q, f) ? PLASTIC : show(this.state, q as Cubie, f) ? f : DIMMED;
+        this.instances[o + 16 + f] = !this.state.hasSticker(q, f) ? PLASTIC : this.paint ? this.paint(q, f) : show(this.state, q as Cubie, f) ? f : DIMMED;
       this.instances[o + 22] = this.focus.has(String(q.home)) ? 1 : 0;
     });
     return cubies.length;
@@ -523,7 +539,7 @@ export class Stage {
     if (still && e.type === "pointerup" && this.onTap) {
       const hit = this.pick(e.offsetX, e.offsetY);
       const q = hit && this.state.cubies.find((c) => c.pos.every((p, i) => p === hit.cell[i]));
-      if (q) this.onTap(q.home);
+      if (q) this.onTap(q.home, hit.face);
     }
   };
 

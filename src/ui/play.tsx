@@ -209,6 +209,11 @@ export function PlayPanel({ session }: { session: Session }) {
         <p class="note">{session.timer === "ready" ? t("准备好了，转第一下就开始计时。") : t("打乱后，从你转的第一下开始计时。")}</p>
       </section>
       <Coach session={session} />
+      {!session.coaching && <section class="panel-block">
+        <h2>{t("手上有一颗打乱的魔方？")}</h2>
+        <p>{t("把它的颜色点进来，教练会一步步带你复原它。")}</p>
+        <a class="button quiet" href="#/solve">{t("复原手上的魔方")}</a>
+      </section>}
       <section class="panel-block">
         <h2>{t("怎么操作")}</h2>
         <dl class="keys">
