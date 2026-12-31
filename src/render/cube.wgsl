@@ -2,7 +2,7 @@ struct Scene {
   viewProj: mat4x4f,
   eye: vec4f,               // xyz 相机位置，w 提示高亮的呼吸值
   // 0-5 六面颜色，6 淡化，7 塑料，8 地面，9 雾（与页面底色一致）
-  // 10 最近四次转动距今的秒数，11.x 复原距今的秒数
+  // 10 最近四次转动距今的秒数，11.x 复原距今的秒数，11.y 是否在贴纸上画符号
   palette: array<vec4f, 12>,
 }
 @group(0) @binding(0) var<uniform> scene: Scene;
@@ -78,6 +78,19 @@ fn roundedBox(p: vec2f, extent: f32, r: f32) -> f32 {
   return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
+/// 贴纸上的符号，负值在图形内。红三角、橙圆环、黄圆点、绿横杠、蓝叉，白色留空
+fn glyph(color: u32, p: vec2f) -> f32 {
+  let r = length(p);
+  switch color {
+    case 0u: { return max(abs(p.x) * 0.875 + p.y * 0.485, -p.y) - 0.19; }
+    case 1u: { return abs(r - 0.27) - 0.085; }
+    case 3u: { return r - 0.24; }
+    case 4u: { return max(abs(p.x) - 0.36, abs(p.y) - 0.11); }
+    case 5u: { let q = abs(vec2f(p.x + p.y, p.x - p.y)) * 0.7071; return min(max(q.x - 0.4, q.y - 0.1), max(q.y - 0.4, q.x - 0.1)); }
+    default: { return 1.0; }
+  }
+}
+
 /// 摄影棚环境：顶上一块柔光箱，加上下渐变
 fn studio(d: vec3f) -> f32 {
   let box = smoothstep(0.62, 0.92, dot(d, normalize(vec3f(0.35, 0.85, 0.45))));
@@ -102,7 +115,14 @@ fn fsCube(in: VertexOut) -> @location(0) vec4f {
   let l = normalize(vec3f(0.35, 0.85, 0.45));
   let h = normalize(l + v);
   let plastic = select(scene.palette[7].rgb, scene.palette[8].rgb, isGround);
-  var base = mix(plastic, scene.palette[min(in.color, 7u)].rgb, mask);
+  var sticker = scene.palette[min(in.color, 7u)].rgb;
+  let g = glyph(in.color, in.uv);
+  let gw = max(fwidth(g), 1e-4);
+  if (scene.palette[11].y > 0.5 && !isGround) {
+    let light = dot(sticker, vec3f(0.2126, 0.7152, 0.0722)) < 0.14;
+    sticker = mix(sticker, select(vec3f(0.01), vec3f(0.9), light), (1.0 - smoothstep(-gw, gw, g)) * 0.85);
+  }
+  var base = mix(plastic, sticker, mask);
   let lit = in.glow * mask * scene.eye.w;
   base = mix(base, vec3f(1.0), lit * 0.13);
 

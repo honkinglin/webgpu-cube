@@ -3,7 +3,7 @@ import type { Vec3 } from "../core/cube";
 
 /** 每个小块：mat4(16) + 六面颜色编号(6) + 高亮(1) + 地面标记(1) */
 export const INSTANCE_FLOATS = 24;
-/** 0-5 六面颜色，6 淡化的贴纸，7 塑料本体，8 地面，9 雾；10、11 借用来传波纹时间 */
+/** 0-5 六面颜色，6 淡化的贴纸，7 塑料本体，8 地面，9 雾；10、11 借用来传波纹时间，11 的第二格是贴纸要不要画符号 */
 export const PALETTE_SIZE = 12;
 export const DIMMED = 6, PLASTIC = 7, GROUND = 8, FOG = 9, RIPPLES = 10, WIN = 11;
 

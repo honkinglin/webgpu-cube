@@ -3,11 +3,12 @@ import { stagesFor } from "../core/coach";
 import { B, COLOR_NAMES, D, F, L, R, U } from "../core/cube";
 import { describeToken } from "../core/notation";
 import { msg, t } from "../i18n/t";
-import { STICKER_HEX } from "../stage/palette";
+import { stickers } from "../stage/palette";
 import { SCAN_FACES, type Scan, type ScanOrder } from "../stage/scan";
 import { sound } from "../stage/sound";
 import { useStore } from "../stage/store";
 import { Confetti } from "./result";
+import { StickerSwitch, Symbol } from "./stickers";
 import { Tokens } from "./text";
 
 /** 每一面该怎么拿。三阶认中心颜色，二阶没有中心，只能说怎么转过去 */
@@ -28,11 +29,10 @@ const HOLD_2: Record<number, string> = {
   [D]: msg("先翻回正面。然后把底面往上翻到眼前，正面就到了上边。"),
 };
 const KEYS = "rowygb";
-const LIGHT_TEXT = [0, 4, 5];
 /** 颜色按键的顺序：先放好找的白和黄 */
 const PALETTE = [U, D, F, B, R, L];
 
-const paintOf = (c: number) => (c < 0 ? undefined : { "--sticker": STICKER_HEX[c], "--on-sticker": LIGHT_TEXT.includes(c) ? "#fff" : "#16181d" });
+const paintOf = (c: number) => (c < 0 ? undefined : { "--sticker": stickers.hex[c], "--on-sticker": stickers.ink(c) });
 
 function MiniFace({ scan, face }: { scan: Scan; face: number }) {
   return (
@@ -49,7 +49,7 @@ function Palette({ scan }: { scan: Scan }) {
         const left = scan.left(c);
         return (
           <button type="button" key={c} class="sticker-key" style={paintOf(c)} disabled={scan.cursor < 0} onClick={() => { scan.paint(c); sound.turn(); }}>
-            <b>{t(COLOR_NAMES[c])}</b>
+            <b><Symbol color={c} />{t(COLOR_NAMES[c])}</b>
             <small>{left > 0 ? t("差 {n}", { n: left }) : left < 0 ? t("多 {n}", { n: -left }) : t("齐了")}</small>
           </button>
         );
@@ -98,7 +98,7 @@ function Entry({ scan }: { scan: Scan }) {
             <button type="button" key={i} disabled={scan.locked(i)} aria-pressed={i === scan.cursor}
               class={`${c < 0 ? "blank" : ""}${scan.marked({ face, index: i }) ? " bad" : ""}`} style={paintOf(c)}
               aria-label={t("第 {r} 行第 {c} 格，{color}", { r: Math.floor(i / order) + 1, c: (i % order) + 1, color: c < 0 ? t("还没填") : t(COLOR_NAMES[c]) })}
-              onClick={() => scan.pickCell({ face, index: i })} />
+              onClick={() => scan.pickCell({ face, index: i })}>{c >= 0 && <Symbol color={c} />}</button>
           ))}
         </div>
         <Palette scan={scan} />
@@ -112,6 +112,7 @@ function Entry({ scan }: { scan: Scan }) {
             : <button type="button" class="button" disabled={!full} onClick={() => scan.goFace(scan.at + 1)}>{t("下一面")}</button>}
         <button type="button" class="button quiet" disabled={!scan.started} onClick={() => scan.erase()}>{t("退一格")}</button>
       </div>
+      <StickerSwitch />
       {scan.started && <button type="button" class="link" onClick={() => scan.clear()}>{t("全部清空")}</button>}
     </div>
   );

@@ -1,6 +1,6 @@
 import { t } from "../i18n/t";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { STICKER_HEX } from "../stage/palette";
+import { stickers } from "../stage/palette";
 import type { Daily } from "../stage/daily";
 import type { Duel } from "../stage/duel";
 import type { Session } from "../stage/session";
@@ -23,7 +23,7 @@ export function Confetti() {
     const bits = Array.from({ length: 90 }, (_, i) => ({
       x: w / 2, y: h * 0.55,
       vx: (Math.random() - 0.5) * w * 1.3, vy: -h * (0.7 + Math.random() * 0.9),
-      size: 9 + Math.random() * 9, spin: (Math.random() - 0.5) * 12, tilt: Math.random() * 6, color: STICKER_HEX[i % 6],
+      size: 9 + Math.random() * 9, spin: (Math.random() - 0.5) * 12, tilt: Math.random() * 6, color: stickers.hex[i % 6],
     }));
     let raf = 0;
     const start = performance.now();

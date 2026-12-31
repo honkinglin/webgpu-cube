@@ -83,5 +83,5 @@ describe("教练", () => {
     }
     expect(longest).toBeLessThan(260);
   }, 60000);
-  it("四阶以上没有教练", () => expect(stagesFor(4)).toEqual([]));
+  it("五阶以上没有教练", () => expect(stagesFor(5)).toEqual([]));
 });

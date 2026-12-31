@@ -6,10 +6,11 @@ import { stagesFor } from "../core/coach";
 import type { Daily } from "../stage/daily";
 import { records } from "../stage/records";
 import { ORDERS, type Session } from "../stage/session";
-import { STICKER_HEX } from "../stage/palette";
+import { stickers } from "../stage/palette";
 import { useStore } from "../stage/store";
 import { ProgressCube } from "./progress";
 import { RecordsBlock } from "./records";
+import { StickerSwitch } from "./stickers";
 import { Tokens, formatTime } from "./text";
 
 function Timer({ session }: { session: Session }) {
@@ -47,10 +48,17 @@ export interface Turnable { order: number; state: CubeState; busy: boolean; seal
   rotations?: boolean }
 
 export function Keypad({ session }: { session: Turnable }) {
-  const [depth, setDepth] = useState(1);
+  const [depth, setDepth] = useState<number | "w">(1);
   const n = session.order, off = session.busy || session.sealed;
   const depths = Math.floor(n / 2);
-  const layer = Math.min(depth, depths);
+  // "w" 是外面两层一起转
+  const layer = depth === "w" ? (depths > 1 ? depth : 1) : Math.min(depth, depths);
+  const { expected } = session;
+  // 教练要转哪一层，就先帮忙切到那一层
+  useEffect(() => {
+    if (!expected || depths < 2 || "xyz".includes(expected[0])) return;
+    setDepth(expected.includes("w") ? "w" : Number(/^\d/.exec(expected)?.[0] ?? 1));
+  }, [expected, depths]);
   // 奇数阶用当前中心的颜色给按键上色，整体转动后颜色也跟着变
   const colorOf = (face: number) => {
     if (n % 2 === 0) return null;
@@ -74,21 +82,22 @@ export function Keypad({ session }: { session: Turnable }) {
           {Array.from({ length: depths }, (_, i) => i + 1).map((d) => (
             <button type="button" key={d} aria-pressed={d === layer} onClick={() => setDepth(d)}>{d}</button>
           ))}
+          <button type="button" aria-pressed={layer === "w"} onClick={() => setDepth("w")}>{t("外两层")}</button>
         </div>
       )}
       </div>
       <div class="keypad" role="group" aria-label={t("转动按键")}>
         {["", "'"].map((prime) => FACES.map(({ key, face }) => {
-          const token = `${layer > 1 ? layer : ""}${key}${prime}`;
+          const token = layer === "w" ? `${key}w${prime}` : `${layer > 1 ? layer : ""}${key}${prime}`;
           const c = colorOf(face);
           return (
             <button
               type="button" key={token} class={token === session.expected ? "sticker-key wanted" : "sticker-key"} disabled={off}
-              style={{ "--sticker": c === null ? "#fff" : STICKER_HEX[c], "--on-sticker": c !== null && [0, 4, 5].includes(c) ? "#fff" : "#16181d" }}
+              style={{ "--sticker": c === null ? "#fff" : stickers.hex[c], "--on-sticker": c === null ? "#16181d" : stickers.ink(c) }}
               title={describeToken(token)}
               aria-label={`${token}, ${describeToken(token)}${c === null ? "" : `, ${t("{color}色中心", { color: t(COLOR_NAMES[c]) })}`}`}
               onClick={() => session.input(token)}
-            >{key}{prime}</button>
+            >{token}</button>
           );
         }))}
       </div>
@@ -103,8 +112,8 @@ export function Coach({ session, full = true }: { session: Session; full?: boole
     return (
       <section class="panel-block">
         <h2>{t("{n} 阶怎么复原？", { n: session.order })}</h2>
-        <p>{t("教练目前会教二阶和三阶。更高阶用降阶法：拼中心，配棱，再当成三阶来拧。")}</p>
-        <a class="button" href={session.order === 4 ? "#/learn/4x4/centers" : session.order === 5 ? "#/learn/5x5/centers" : "#/learn/nxn/method"}>{session.order > 5 ? t("看高阶教程") : t("看 {n} 阶教程", { n: session.order })}</a>
+        <p>{t("教练目前会教二阶到四阶。更高阶用降阶法：拼中心，配棱，再当成三阶来拧。")}</p>
+        <a class="button" href={session.order === 5 ? "#/learn/5x5/centers" : "#/learn/nxn/method"}>{session.order > 5 ? t("看高阶教程") : t("看 {n} 阶教程", { n: session.order })}</a>
       </section>
     );
   if (!session.coaching)
@@ -144,7 +153,7 @@ export function Coach({ session, full = true }: { session: Session; full?: boole
                   <button type="button" class="button" onClick={() => void session.demonstrate()}>{t("演示这一步")}</button>
                   {full && <button type="button" class="button quiet" onClick={() => void session.demonstrate(true)}>{t("一直演示到复原")}</button>}
                 </>}
-            <a class="link" href={`#/learn/${stages[hint.stage].lesson}`}>{t("看这一课")}</a>
+            <a class="link" href={`#/learn/${hint.lesson ?? stages[hint.stage].lesson}`}>{t("看这一课")}</a>
           </div>
         </>
       )}
@@ -219,6 +228,7 @@ export function PlayPanel({ session, daily }: { session: Session; daily: Daily }
         <p class="note">{session.timer === "ready" ? t("准备好了，转第一下就开始计时。") : t("打乱后，从你转的第一下开始计时。")}</p>
       </section>
       <Coach session={session} />
+      {!session.coaching && <StickerSwitch />}
       {!session.coaching && <RecordsBlock order={session.order} />}
       {!session.coaching && <section class="panel-block">
         <h2>{t("每日挑战")}</h2>

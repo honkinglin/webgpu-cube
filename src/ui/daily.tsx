@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { dayOf } from "../core/daily";
 import { t } from "../i18n/t";
 import type { Daily } from "../stage/daily";
-import { STICKER_HEX } from "../stage/palette";
+import { stickers } from "../stage/palette";
 import { useStore } from "../stage/store";
 import { Coach, useTurnKeys } from "./play";
 import { helpText } from "./records";
@@ -43,7 +43,7 @@ function Calendar({ daily }: { daily: Daily }) {
           if (!r) return <span key={day} class={day === today ? "day today" : "day"} style={place} aria-label={day === today ? t("{date}，今天还没拧", { date: name }) : undefined}>{i + 1}</span>;
           const c = COLORS[i % COLORS.length];
           return (
-            <button type="button" key={day} class="day done" aria-pressed={day === picked} style={{ ...place, "--sticker": STICKER_HEX[c], "--on-sticker": c === 1 || c === 2 ? "#16181d" : "#fff" }}
+            <button type="button" key={day} class="day done" aria-pressed={day === picked} style={{ ...place, "--sticker": stickers.hex[c], "--on-sticker": stickers.ink(c) }}
               aria-label={t("{date}，用时 {time}", { date: name, time: formatTime(r.ms) })} onClick={() => setPicked(day === picked ? "" : day)}>{i + 1}</button>
           );
         })}

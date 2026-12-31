@@ -1,6 +1,6 @@
 import { t } from "../i18n/t";
 import { ALL_LESSONS } from "../content/courses";
-import { STICKER_HEX } from "../stage/palette";
+import { stickers } from "../stage/palette";
 import { sound } from "../stage/sound";
 import { Store, readLocal, useStore, writeLocal } from "../stage/store";
 
@@ -25,17 +25,17 @@ export const progress = new Progress();
 /** 前、右、上三面各 9 格，正好 27 课 */
 const CELLS = (() => {
   const flat = (x: number, y: number, z: number) => [50 + (x - z) * 43, 52 + (x + z) * 22 - y * 48];
-  const out: { points: string; fill: string }[] = [];
-  const add = (corners: number[][], fill: string) => {
+  const out: { points: string; color: number }[] = [];
+  const add = (corners: number[][], color: number) => {
     const cx = corners.reduce((a, p) => a + p[0], 0) / 4, cy = corners.reduce((a, p) => a + p[1], 0) / 4;
-    out.push({ fill, points: corners.map(([x, y]) => `${(cx + (x - cx) * 0.86).toFixed(1)},${(cy + (y - cy) * 0.86).toFixed(1)}`).join(" ") });
+    out.push({ color, points: corners.map(([x, y]) => `${(cx + (x - cx) * 0.86).toFixed(1)},${(cy + (y - cy) * 0.86).toFixed(1)}`).join(" ") });
   };
   const third = (i: number) => i / 3;
   for (const face of ["F", "R", "U"]) for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
     const a = third(col), b = third(col + 1), c = third(row), d = third(row + 1);
-    if (face === "F") add([flat(a, c, 1), flat(b, c, 1), flat(b, d, 1), flat(a, d, 1)], STICKER_HEX[4]);
-    if (face === "R") add([flat(1, c, 1 - a), flat(1, c, 1 - b), flat(1, d, 1 - b), flat(1, d, 1 - a)], STICKER_HEX[0]);
-    if (face === "U") add([flat(a, 1, 1 - c), flat(b, 1, 1 - c), flat(b, 1, 1 - d), flat(a, 1, 1 - d)], STICKER_HEX[2]);
+    if (face === "F") add([flat(a, c, 1), flat(b, c, 1), flat(b, d, 1), flat(a, d, 1)], 4);
+    if (face === "R") add([flat(1, c, 1 - a), flat(1, c, 1 - b), flat(1, d, 1 - b), flat(1, d, 1 - a)], 0);
+    if (face === "U") add([flat(a, 1, 1 - c), flat(b, 1, 1 - c), flat(b, 1, 1 - d), flat(a, 1, 1 - d)], 2);
   }
   return out;
 })();
@@ -52,7 +52,7 @@ export function ProgressCube() {
         {CELLS.map((c, i) => <polygon key={`e${i}`} points={c.points} fill="#3a4150" />)}
         {CELLS.map((c, i) => {
           const id = ALL_LESSONS[i]?.lesson.id;
-          return id && progress.has(id) ? <polygon key={id} points={c.points} fill={c.fill} class={id === progress.fresh ? "fresh" : undefined} /> : null;
+          return id && progress.has(id) ? <polygon key={id} points={c.points} fill={stickers.hex[c.color]} class={id === progress.fresh ? "fresh" : undefined} /> : null;
         })}
       </svg>
       <div>

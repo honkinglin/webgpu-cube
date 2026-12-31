@@ -250,6 +250,13 @@ main { height: 100%; --side: 25rem; }
 .palette { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
 .palette .sticker-key { aspect-ratio: auto; min-height: 3.25rem; display: grid; align-content: center; justify-items: center; line-height: 1.25; font-size: 1.0625rem; }
 .palette b { font-weight: 600; }
+.symbol { width: 1.1rem; height: 1.1rem; fill: currentColor; opacity: .85; }
+.palette .symbol { margin-right: .3rem; vertical-align: -.15em; }
+.scan-grid button { color: var(--on-sticker); }
+.scan-grid .symbol { width: 40%; height: 40%; }
+.scan-grid button > *, .scan-grid button::after { grid-area: 1 / 1; }
+.sticker-switch .tray { background: var(--wash); }
+.sticker-switch .tray > button { padding: 0 .9rem; }
 .palette small { font-size: .8125rem; font-weight: 500; }
 .palette .sticker-key:disabled { opacity: .5; }
 .scan-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
@@ -440,6 +447,11 @@ main { height: 100%; --side: 25rem; }
   .title { grid-area: 2 / 1; gap: 1rem; justify-items: center; text-align: center; }
   .title h1 { font-size: 4rem; }
   .title .progress { text-align: left; }
+}
+/* 矮屏手机跟着教练拧时，把魔方缩小一点，让全部按键留在屏幕里 */
+@media (max-width: 860px) and (max-height: 760px) {
+  .view-play .deck:has(.deck-hint) .stage-host, .view-duel .deck:has(.deck-hint) .stage-host { height: 25svh; }
+  .deck:has(.deck-hint) .sticker-key { aspect-ratio: 1.55; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (max-width: 480px) {

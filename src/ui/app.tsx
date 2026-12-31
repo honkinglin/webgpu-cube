@@ -25,6 +25,7 @@ import { RecordsPanel } from "./records";
 import { Result } from "./result";
 import { formatDate } from "./text";
 import { i18n } from "../i18n";
+import { stickers } from "../stage/palette";
 import { theme } from "./theme";
 
 const stage = new Stage();
@@ -87,6 +88,7 @@ export function App() {
   useStore(daily);
   useStore(duel);
   useStore(theme);
+  useStore(stickers);
   useStore(i18n);
   useStore(scan);
   const playing = route.view === "play";
@@ -124,7 +126,7 @@ export function App() {
   }, [home, playing, today, dueling, solving, testing, guided]);
   useEffect(() => stage.showLabels(!home && (!playing || session.coaching) && (!today || daily.coaching) && (!dueling || duel.coaching) && (!solving || !!scan.state)), [home, playing, today, dueling, solving, session.coaching, daily.coaching, duel.coaching, scan.state]);
   useEffect(() => stage.localize(), [i18n.lang]);
-  useEffect(() => stage.setScene(theme.current), [theme.current]);
+  useEffect(() => stage.setScene(theme.current), [theme.current, stickers.clear]);
   useEffect(() => {
     // 宽屏滚动的是右栏，窄屏滚动的是整个主区域
     for (const el of document.querySelectorAll("main, .panel")) el.scrollTo(0, 0);

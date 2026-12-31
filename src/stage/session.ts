@@ -2,6 +2,7 @@ import { CubeState, F, R, U, invertMove, isRotation, type Cubie, type Move } fro
 import { follow, nextHint, stagesFor, type Hint } from "../core/coach";
 import { moveToToken, parseAlg, parseToken } from "../core/notation";
 import { scramble } from "../core/scramble";
+import { t } from "../i18n/t";
 import { records, type Help, type Solve } from "./records";
 import type { Stage } from "./stage";
 import { Store, readLocal, writeLocal } from "./store";
@@ -36,6 +37,8 @@ export class Session extends Store {
   /** 当前提示里已经做完几步 */
   cursor = 0;
   autoplay = false;
+  /** 四阶公式长，中途转错时先教人转回来，这里记着原来做到哪 */
+  private detour: { hint: ActiveHint; cursor: number }[] = [];
 
   protected stage: Stage | null = null;
   private sources = new WeakMap<Move, Source>();
@@ -258,6 +261,7 @@ export class Session extends Store {
   }
 
   private refreshHint() {
+    this.detour = [];
     this.cursor = 0;
     this.hint = this.coaching && !this.busy ? nextHint(this.state) : null;
     this.stage?.setFocus(this.hint && !this.hint.done ? this.hint.focus : []);
@@ -269,9 +273,37 @@ export class Session extends Store {
     const hint = this.hint;
     if (!hint || hint.done) return this.refreshHint();
     const next = follow(hint.tokens, this.cursor, move, this.order);
-    if (!next || next.cursor >= hint.tokens.length) return this.refreshHint();
+    if (!next && this.order > 3 && (this.cursor > 0 || this.detour.length)) return this.turnBack(hint, move);
+    if (next && next.cursor >= next.tokens.length && this.detour.length) {
+      const back = this.detour.pop()!;
+      this.hint = back.hint;
+      this.cursor = back.cursor;
+      return;
+    }
+    if (!next || next.cursor >= next.tokens.length) return this.refreshHint();
     this.cursor = next.cursor;
     this.hint = { ...hint, tokens: next.tokens };
+  }
+
+  /** 公式做到一半：退了一步就跟着退，转错了就先转回来，不从头算 */
+  private turnBack(hint: ActiveHint, move: Move) {
+    const undo = invertMove(move), n = this.order;
+    if (this.cursor > 0) {
+      const last = parseToken(hint.tokens[this.cursor - 1], n);
+      if (last.axis === undo.axis && last.from === undo.from && last.to === undo.to && (last.turns - undo.turns) % 4 === 0) {
+        this.cursor--;
+        return;
+      }
+    }
+    if (this.detour.length > 3) return this.refreshHint();
+    this.detour.push({ hint, cursor: this.cursor });
+    this.hint = { ...hint, title: () => t("这一步转错了，先转回来"), why: () => t("转回来就能接着刚才的公式做，前面的不用重来。"), tokens: [moveToToken(undo, n)] };
+    this.cursor = 0;
+  }
+
+  /** 教练在等的那个按键。二阶三阶按公式找键就行，四阶要先选层，所以标出来 */
+  get expected() {
+    return this.order > 3 && this.hint && !this.hint.done ? this.hint.tokens[this.cursor].replace(/2'?$/, "") : undefined;
   }
 
   /** 由教练代做当前这一小步剩下的动作 */

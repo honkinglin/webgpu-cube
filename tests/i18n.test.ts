@@ -38,7 +38,7 @@ describe("中英文", () => {
     setDict(en);
     const random = seeded(3);
     const check = (s: string) => { expect(s).not.toMatch(CHINESE); expect(s).not.toMatch(/[{}]/); };
-    for (const n of [2, 3]) for (let i = 0; i < 30; i++) {
+    for (const n of [2, 3, 4]) for (let i = 0; i < 30; i++) {
       const s = new CubeState(n).applyAll(scramble(n, random));
       for (let h = nextHint(s); !h.done; h = nextHint(s)) {
         check(h.title()); check(h.why());

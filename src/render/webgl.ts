@@ -60,6 +60,15 @@ const CUBE_FS = HEAD + `
 in vec3 vWorld; in vec3 vNormal; in vec2 vUv;
 flat in int vColor; flat in float vGlow; flat in vec3 vTu; flat in vec3 vTv; flat in vec3 vGround;
 out vec4 outColor;
+float glyph(int color, vec2 p) {
+  float r = length(p);
+  if (color == 0) return max(abs(p.x) * 0.875 + p.y * 0.485, -p.y) - 0.19;
+  if (color == 1) return abs(r - 0.27) - 0.085;
+  if (color == 3) return r - 0.24;
+  if (color == 4) return max(abs(p.x) - 0.36, abs(p.y) - 0.11);
+  if (color == 5) { vec2 q = abs(vec2(p.x + p.y, p.x - p.y)) * 0.7071; return min(max(q.x - 0.4, q.y - 0.1), max(q.y - 0.4, q.x - 0.1)); }
+  return 1.0;
+}
 float studio(vec3 d) {
   float box = smoothstep(0.62, 0.92, dot(d, normalize(vec3(0.35, 0.85, 0.45))));
   float strip = smoothstep(0.80, 0.97, dot(d, normalize(vec3(-0.9, 0.25, 0.4))));
@@ -77,7 +86,14 @@ void main() {
   vec3 h = normalize(l + v);
   bool isGround = vGround.x > 0.5;
   vec3 plastic = isGround ? palette[8].rgb : palette[7].rgb;
-  vec3 base = mix(plastic, palette[min(vColor, 7)].rgb, mask);
+  vec3 sticker = palette[min(vColor, 7)].rgb;
+  float g = glyph(vColor, vUv);
+  float gw = max(fwidth(g), 1e-4);
+  if (palette[11].y > 0.5 && !isGround) {
+    bool light = dot(sticker, vec3(0.2126, 0.7152, 0.0722)) < 0.14;
+    sticker = mix(sticker, light ? vec3(0.9) : vec3(0.01), (1.0 - smoothstep(-gw, gw, g)) * 0.85);
+  }
+  vec3 base = mix(plastic, sticker, mask);
   float lit = vGlow * mask * eye.w;
   base = mix(base, vec3(1.0), lit * 0.13);
   float diffuse = 0.74 + 0.24 * n.y + 0.42 * max(dot(n, l), 0.0) + 0.08 * n.z;

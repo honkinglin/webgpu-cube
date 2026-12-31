@@ -1,7 +1,24 @@
-import { DIMMED, FOG, GROUND, INSTANCE_FLOATS, PALETTE_SIZE, PLASTIC } from "../render/types";
+import { DIMMED, FOG, GROUND, INSTANCE_FLOATS, PALETTE_SIZE, PLASTIC, WIN } from "../render/types";
+import { Store, readLocal, writeLocal } from "./store";
 
-/** 下标就是颜色编号（红 橙 白 黄 绿 蓝）。界面里的贴纸按键与 3D 魔方共用这一份。 */
-export const STICKER_HEX = ["#d3162f", "#ff7a1a", "#ffffff", "#ffd60a", "#0a9f4c", "#1257c9"];
+/** 下标就是颜色编号（红 橙 白 黄 绿 蓝）。叫法不变，教程里说的颜色在两套配色里都对得上 */
+const STANDARD = ["#d3162f", "#ff7a1a", "#ffffff", "#ffd60a", "#0a9f4c", "#1257c9"];
+/** 色弱友好：红变深、橙黄变亮、绿偏青，靠明暗也能分开。改动前先用色弱模拟检查，任意两色都要拉得开 */
+const CLEAR = ["#a3122a", "#ff9e2c", "#ffffff", "#ffe94a", "#17a88b", "#1f4fd8"];
+
+/** 贴纸配色，界面和 3D 魔方共用。clear 模式下贴纸上还会画小符号 */
+class Stickers extends Store {
+  clear = readLocal<string>("stickers", "") === "clear";
+  get hex() { return this.clear ? CLEAR : STANDARD; }
+  /** 贴纸上的字用深色还是浅色 */
+  ink(c: number) { return (this.clear ? [0, 5] : [0, 4, 5]).includes(c) ? "#fff" : "#16181d"; }
+  set(clear: boolean) {
+    this.clear = clear;
+    writeLocal("stickers", clear ? "clear" : "");
+    this.emit();
+  }
+}
+export const stickers = new Stickers();
 export const PLASTIC_HEX = "#16181d";
 export const DIMMED_HEX = "#5a6170";
 
@@ -20,7 +37,8 @@ export function hexToRgb(hex: string): [number, number, number] {
 export function buildPalette(scene: SceneName): Float32Array {
   const out = new Float32Array(PALETTE_SIZE * 4);
   const set = (i: number, hex: string) => out.set([...hexToRgb(hex).map((c) => Math.pow(c, 2.2)), 1], i * 4);
-  STICKER_HEX.forEach((hex, i) => set(i, hex));
+  stickers.hex.forEach((hex, i) => set(i, hex));
+  out[WIN * 4 + 1] = stickers.clear ? 1 : 0;
   set(DIMMED, DIMMED_HEX);
   set(PLASTIC, PLASTIC_HEX);
   set(GROUND, SCENES[scene].ground);
