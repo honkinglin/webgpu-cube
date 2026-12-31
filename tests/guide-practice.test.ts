@@ -142,8 +142,9 @@ describe("随机练习", () => {
   it("二阶底层：公式中途碰巧多拼好一块，做完整条也不会被当成转乱", () => {
     const random = Math.random;
     try {
-      for (const start of [10, 19, 31, 57]) for (let k = 0; k < 40; k++) {
-        let seed = (start + k) * 7919;
+      // 这几局在修复前都会卡住；后六局的公式特别长
+      for (const game of [10, 19, 289, 529, 200104, 200155, 400050, 400058]) {
+        let seed = game * 7919;
         Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
         const { g } = practice("2x2/first-layer");
         for (let r = 0; r < 3; r++) {
