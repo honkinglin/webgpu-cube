@@ -5,6 +5,8 @@ it("统计用的路径按页面归类", () => {
   expect(pageOf("")).toEqual({ route: "/", path: "/" });
   expect(pageOf("#/play")).toEqual({ route: "/play", path: "/play" });
   expect(pageOf("#/solve")).toEqual({ route: "/solve", path: "/solve" });
+  expect(pageOf("#/graduate/2")).toEqual({ route: "/graduate/[order]", path: "/graduate/2" });
+  expect(pageOf("#/graduate/随便")).toEqual({ route: "/graduate", path: "/graduate" });
   expect(pageOf("#/learn/cube3/daisy")).toEqual({ route: "/learn/[lesson]", path: "/learn/cube3/daisy" });
   expect(pageOf("#/learn/cube3/daisy/text")).toEqual({ route: "/learn/[lesson]/text", path: "/learn/cube3/daisy/text" });
   expect(pageOf("#/algs/oll")).toEqual({ route: "/algs/[set]", path: "/algs/oll" });

@@ -1,29 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { stageAlgs, stageOf } from "../src/core/coach";
-import type { CubeState, Move } from "../src/core/cube";
 import { parseAlg, tokenize } from "../src/core/notation";
 import { GUIDES } from "../src/content/guides";
 import { Guide } from "../src/stage/guide";
 import type { Stage } from "../src/stage/stage";
+import { FakeStage } from "./fake-stage";
 
 // 音效模块一加载就要监听浏览器事件
 vi.hoisted(() => { (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {}; });
 
-/** 不画画面的舞台：转动立即生效 */
-class FakeStage {
-  state!: CubeState;
-  busy = false;
-  interactive = false;
-  onMove: ((m: Move) => void) | null = null;
-  onTap = null;
-  load(state: CubeState) { this.state = state; }
-  setFocus() {}
-  setArrow() {}
-  flush() {}
-  celebrate() {}
-  async turn(m: Move) { this.state.apply(m); this.onMove?.(m); return true; }
-}
-const LESSONS = ["3x3/corners", "3x3/middle", "3x3/yellow-cross", "3x3/yellow-face", "3x3/top-corners", "3x3/top-edges"];
+const LESSONS = ["3x3/corners", "3x3/middle", "3x3/yellow-cross", "3x3/yellow-face", "3x3/top-corners", "3x3/top-edges", "2x2/first-layer", "2x2/yellow-face", "2x2/top-corners"];
+const STEP: Record<string, number> = { "3x3/corners": 2, "3x3/middle": 3, "3x3/yellow-cross": 4, "3x3/yellow-face": 5, "3x3/top-corners": 6, "3x3/top-edges": 7, "2x2/first-layer": 2, "2x2/yellow-face": 5, "2x2/top-corners": 6 };
 const idle = async (g: Guide) => { for (let i = 0; i < 200 && g.busy; i++) await new Promise((r) => setTimeout(r, 10)); };
 const press = (g: Guide, alg: string) => tokenize(alg).forEach((x) => g.input(x));
 function practice(id: string, round = 0) {
@@ -32,7 +19,7 @@ function practice(id: string, round = 0) {
   g.open(id, true);
   g.go(GUIDES[id].length - 1);
   for (let i = 0; i < round; i++) g.nextRound();
-  return { g, stage: LESSONS.indexOf(id) + 2 };
+  return { g, stage: STEP[id] };
 }
 function finish(g: Guide) {
   for (let i = 0; i < 400 && !g.done; i++) { if (!g.hinting) g.askHint(); g.help(); }
@@ -50,7 +37,7 @@ describe("随机练习", () => {
     expect(g.passed).toBe(true);
   });
   // 右手公式的前三步不会弄散白色十字，所以底层角块没有“做到一半”
-  it.each(LESSONS.slice(1))("%s 自己做到一半再要提示，会接着往下说", (id) => {
+  it.each(LESSONS.filter((x) => STEP[x] > 2))("%s 自己做到一半再要提示，会接着往下说", (id) => {
     const { g, stage } = practice(id, 1);
     const alg = stageAlgs(stage)[0], first = tokenize(alg).slice(0, 3).join(" ");
     const left = g.left;
@@ -62,7 +49,8 @@ describe("随机练习", () => {
     expect(g.tokens.slice(g.cursor).join(" ").endsWith(tokenize(alg).slice(3).join(" "))).toBe(true);
     finish(g);
   });
-  it.each(LESSONS)("%s 乱转之后要提示，会退回到乱转之前", async (id) => {
+  // 二阶底层没有中心可参照，怎么转都算“还在拼底层”，不需要退回
+  it.each(LESSONS.filter((x) => x !== "2x2/first-layer"))("%s 乱转之后要提示，会退回到乱转之前", async (id) => {
     const { g, stage } = practice(id, 1);
     press(g, "L D2 B F'");
     expect(stageOf(g.state)).toBeLessThan(stage);

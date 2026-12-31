@@ -44,6 +44,8 @@ export function Home() {
   useStore(progress);
   const next = ALL_LESSONS.find((l) => !progress.has(l.lesson.id));
   const started = progress.learned.length > 0;
+  // 学完一门就可以去毕业关，先推荐三阶
+  const ready = progress.has("3x3/top-edges") ? 3 : progress.has("2x2/top-corners") ? 2 : 0;
   return (
     <div class="title">
       <h1>{t("拧一下")}</h1>
@@ -52,6 +54,7 @@ export function Home() {
         <a class="button" href={`#/learn/${(next ?? ALL_LESSONS[0]).lesson.id}`}>
           {started ? t("继续学习") : t("从零开始学")}{started && next && <span>{t(next.course.name)}</span>}
         </a>
+        {ready > 0 && <a class="button quiet" href={`#/graduate/${ready}`}>{t("毕业关")}<span>{t("{n} 阶", { n: ready })}</span></a>}
         <a class="button quiet" href="#/solve">{t("复原手上的魔方")}<span>{t("二阶和三阶")}</span></a>
         <a class="button quiet" href="#/play">{t("自由练习")}<span>{t("2 到 10 阶")}</span></a>
         <a class="button quiet" href="#/algs/f2l">{t("公式图鉴")}<span>{t("前两层到高阶")}</span></a>

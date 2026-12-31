@@ -6,7 +6,7 @@ export const F = 4;
 const R = 0, U = 2, GREEN = 4, ORANGE = 1, WHITE = 2, YELLOW = 3;
 const at = (id: string, title: string) => {
   const s = GUIDES[id].find((x) => x.title.startsWith(title))!;
-  return demoStart({ order: 3, ...s.demo });
+  return demoStart({ order: id.startsWith("2x2") ? 2 : 3, ...s.demo });
 };
 
 /** 逐条核对正文里写死的颜色和方位 */
@@ -91,4 +91,45 @@ export function TOP_LAYER_CHECK() {
   expect(bars("同色的一排在右面")).toEqual([false, true, false, false]);
   expect(bars("哪一面都没有同色")).toEqual([false, false, false, false]);
   expect(bars("最后，把顶层转正")).toEqual([true, true, true, true]);
+}
+
+/** 二阶三课 */
+export function CUBE2_CHECK() {
+  type P = [number, number, number];
+  const L = 1, D = 3, B = 5;
+  const first = (t: string) => at("2x2/first-layer", t);
+  const ref = first("第一个角");
+  expect(ref.colorAt([0, 1, 1], F)).toBe(WHITE);
+  const home = first("看颜色");
+  expect([R, U, F].map((f) => home.colorAt([1, 1, 1], f)).sort()).toEqual([ORANGE, WHITE, GREEN]);
+  expect([home.colorAt([0, 0, 1], F), home.colorAt([1, 0, 0], R)]).toEqual([GREEN, ORANGE]);
+  expect(first("一遍没好").colorAt([1, 1, 1], U)).toBe(WHITE);
+  const wrong = first("底面全白了");
+  const ring: [P, P, number][] = [[[0, 0, 1], [1, 0, 1], F], [[1, 0, 1], [1, 0, 0], R], [[1, 0, 0], [0, 0, 0], B], [[0, 0, 0], [0, 0, 1], L]];
+  for (const [a, b] of ring) expect([wrong.colorAt(a, D), wrong.colorAt(b, D)]).toEqual([WHITE, WHITE]);
+  expect(ring.every(([a, b, f]) => wrong.colorAt(a, f) === wrong.colorAt(b, f))).toBe(false);
+  // 这个错位从默认角度就看得见
+  expect(ring.slice(0, 2).some(([a, b, f]) => wrong.colorAt(a, f) !== wrong.colorAt(b, f))).toBe(true);
+
+  const corners: P[] = [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]];
+  const face = (t: string) => { const c = at("2x2/yellow-face", t); return { up: corners.map((p) => c.colorAt(p, U) === YELLOW), c }; };
+  expect(face("数一数").up).toEqual([true, false, false, false]);
+  expect(face("1 个：").up).toEqual([false, true, false, false]);
+  expect(face("做完还是只有").up).toEqual([false, false, true, false]);
+  for (const t of ["1 个都没有", "左前角该怎么摆"]) {
+    expect(face(t).up.some(Boolean)).toBe(false);
+    expect(face(t).c.colorAt([0, 1, 1], L)).toBe(YELLOW);
+  }
+  expect(face("有 2 个").up.filter(Boolean).length).toBe(2);
+  expect(face("有 2 个").c.colorAt([0, 1, 1], F)).toBe(YELLOW);
+
+  const top: [number, P, P][] = [[F, [0, 1, 1], [1, 1, 1]], [R, [1, 1, 1], [1, 1, 0]], [B, [1, 1, 0], [0, 1, 0]], [L, [0, 1, 0], [0, 1, 1]]];
+  const eyes = (t: string) => { const c = at("2x2/top-corners", t); return top.map(([f, a, b]) => c.colorAt(a, f) === c.colorAt(b, f)); };
+  expect(eyes("找一双眼睛")).toEqual([true, false, false, false]);
+  expect(at("2x2/top-corners", "找一双眼睛").colorAt([0, 1, 1], F)).toBe(ORANGE);
+  expect(eyes("把眼睛放到背面")).toEqual([true, false, false, false]);
+  for (const t of ["连起来", "不看箭头"]) expect(eyes(t)).toEqual([false, false, true, false]);
+  expect(eyes("眼睛在右面")).toEqual([false, true, false, false]);
+  expect(eyes("哪一面都没有眼睛")).toEqual([false, false, false, false]);
+  expect(eyes("最后，把顶层转正")).toEqual([true, true, true, true]);
 }

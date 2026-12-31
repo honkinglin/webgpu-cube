@@ -145,8 +145,9 @@ main { height: 100%; --side: 25rem; }
 /* —— 教练 —— */
 .stages { display: flex; flex-wrap: wrap; gap: .25rem; }
 .stages a { display: block; padding: .15rem .6rem; border-radius: .4rem; font-size: .9375rem; text-decoration: none; background: var(--wash); }
-.stages .done a { background: #08843f; color: #fff; }
-.stages .now a { background: var(--yellow); color: var(--plastic); }
+.stages span { display: block; padding: .15rem .6rem; border-radius: .4rem; font-size: .9375rem; background: var(--wash); }
+.stages .done a, .stages .done span { background: #08843f; color: #fff; }
+.stages .now a, .stages .now span { background: var(--yellow); color: var(--plastic); }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; font-size: .9375rem; }
 .keys dt { font-weight: 500; }
 .keys dd { color: var(--ink-soft); }
@@ -190,6 +191,7 @@ main { height: 100%; --side: 25rem; }
 .pips .here { background: var(--yellow); }
 .guide-body { display: grid; gap: .9rem; font-size: 1.125rem; }
 .guide-title { font: 600 1.625rem/1.35 var(--body); }
+.guide-message { scroll-margin-bottom: 5.5rem; }
 .guide-message p { padding: .7rem 1rem; border-radius: .7rem; font-weight: 500; animation: rise .25s ease-out; }
 .guide-message .good { background: #08843f; color: #fff; }
 .guide-message .good .alg-inline { background: rgb(0 0 0 / .25); }
@@ -258,6 +260,19 @@ main { height: 100%; --side: 25rem; }
 .scan-turn { display: flex; align-items: center; gap: 1rem; }
 .scan-turn p { font-size: 1.0625rem; font-weight: 500; line-height: 1.5; }
 .scan-token { flex: none; display: grid; place-items: center; min-width: 4.5rem; height: 4.5rem; padding: 0 .75rem; border-radius: 1rem; background: var(--yellow); color: var(--plastic); font-size: 2.25rem; font-weight: 700; box-shadow: inset 0 -.25rem 0 var(--yellow-edge); }
+
+/* —— 毕业关 —— */
+.exam h1 { font-size: 1.75rem; }
+.exam h2 { font-size: 1.125rem; }
+.exam-again { justify-self: start; }
+.helps { display: grid; gap: .5rem; }
+.helps li { display: grid; grid-template-columns: minmax(5.5rem, auto) 1fr 1.5rem; gap: .75rem; align-items: center; }
+.helps .bar { height: .75rem; border-radius: .3rem; background: var(--wash); overflow: hidden; }
+.helps .bar i { display: block; height: 100%; border-radius: .3rem; background: var(--ink-soft); }
+.helps .most .bar i { background: var(--yellow); }
+.helps b { text-align: right; font-variant-numeric: tabular-nums; }
+.graduate { display: block; margin-top: .4rem; padding: .6rem .8rem; border-radius: .6rem; background: var(--wash); font-weight: 600; text-decoration: none; }
+.graduate:hover { background: var(--raise-hover); }
 
 /* —— 公式库 —— */
 .alg-group { display: grid; gap: .5rem; }

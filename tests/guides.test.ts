@@ -3,8 +3,8 @@ import { ALL_LESSONS } from "../src/content/courses";
 import { demoStart } from "../src/content/demo";
 import { GUIDES } from "../src/content/guides";
 import { practiceState, randomTap, tapMatches } from "../src/content/practice";
-import { ALG, STAGES_3, followAll, nextHint, remaining, stageOf } from "../src/core/coach";
-import { F, GREEN_ORANGE_CHECK, TOP_LAYER_CHECK } from "./helpers";
+import { ALG, followAll, nextHint, remaining, stageOf, stagesFor, stepsFor } from "../src/core/coach";
+import { F, CUBE2_CHECK, GREEN_ORANGE_CHECK, TOP_LAYER_CHECK } from "./helpers";
 import { parseAlg, tokenize } from "../src/core/notation";
 import { scramble } from "../src/core/scramble";
 import { MASKS } from "../src/core/masks";
@@ -13,7 +13,8 @@ import type { CubeState } from "../src/core/cube";
 /** 固定随机序列，失败时可以重现 */
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const steps = Object.entries(GUIDES).flatMap(([id, list]) => list.map((s, i) => ({ name: `${id} 第 ${i + 1} 屏 ${s.title}`, id, s })));
-const start = (s: (typeof steps)[number]["s"]) => demoStart({ order: 3, ...s.demo });
+const orderOf = (id: string) => (id.startsWith("2x2") ? 2 : 3);
+const start = (s: (typeof steps)[number]["s"], id = "") => demoStart({ order: orderOf(id), ...s.demo });
 const view = (c: CubeState, mask: keyof typeof MASKS = "all") =>
   c.cubies.flatMap((q) => c.stickers(q).filter((t) => MASKS[mask](c, q, t.color)).map((t) => `${q.pos}${t.face}${t.color}`)).sort().join();
 
@@ -30,31 +31,33 @@ describe("傻瓜式课程", () => {
     for (const m of JSON.stringify(s).matchAll(/`([^`]+)`/g)) for (const t of tokenize(m[1])) expect(() => parseAlg(t, 3)).not.toThrow();
     if (s.kind === "turn" && s.notes) expect(s.notes.length).toBe(tokenize(s.demo.alg).length);
   });
-  it.each(steps.filter((x) => x.s.kind === "turn" && x.id.startsWith("3x3")).map((x) => [x.name, x.s, x.id] as const))("%s 开始时没拼好，做完就到位", (_, s, id) => {
-    const c = start(s);
-    const stage = STAGES_3.findIndex((x) => x.lesson === id);
+  it.each(steps.filter((x) => x.s.kind === "turn" && /^[23]x/.test(x.id)).map((x) => [x.name, x.s, x.id] as const))("%s 开始时没拼好，做完就到位", (_, s, id) => {
+    const n = orderOf(id), c = start(s, id);
+    const stage = stepsFor(n)[stagesFor(n).findIndex((x) => x.lesson === id)];
+    // 二阶第一屏跟转只是换拿法
+    if (s.demo.alg === "x'") return;
     if (stage >= 3) {
       // 有 base 的是分段练习或只做一步，下面单独核对
       if (s.demo.base) return;
       if (stage < 7) expect(stageOf(c)).toBeLessThanOrEqual(stage);
       expect(c.isSolved()).toBe(false);
-      expect(stageOf(c.applyAll(parseAlg(s.demo.alg, 3)))).toBeGreaterThan(stage);
+      expect(stageOf(c.applyAll(parseAlg(s.demo.alg, n)))).toBeGreaterThan(stage);
       return;
     }
     expect(remaining(c, stage)).toBeGreaterThan(0);
-    c.applyAll(parseAlg(s.demo.alg, 3));
+    c.applyAll(parseAlg(s.demo.alg, n));
     expect(remaining(c, stage)).toBe(0);
   });
-  it.each(steps.filter((x) => x.s.kind === "quiz").map((x) => [x.name, x.s] as const))("%s 只有正确选项能得到想要的结果", (_, s) => {
+  it.each(steps.filter((x) => x.s.kind === "quiz").map((x) => [x.name, x.s, x.id] as const))("%s 只有正确选项能得到想要的结果", (_, s, id) => {
     if (s.kind !== "quiz" || !s.options.some((o) => o.alg)) return;
     // U' R 之后还差一步 U 才回正，所以小花那题按“花瓣数”判断；其余直接比对结果
     const daisy = !!s.demo.base && s.demo.mask === "whiteEdges";
-    const after = s.options.map((o) => start(s).applyAll(parseAlg(o.alg ?? "", 3)));
+    const after = s.options.map((o) => start(s, id).applyAll(parseAlg(o.alg ?? "", orderOf(id))));
     if (s.title.startsWith("顶层没有白角")) {
       // 正确做法是把角带到顶层，而不是一步到位
       return;
     }
-    const goal = start(s).applyAll(parseAlg(s.demo.alg, 3));
+    const goal = start(s, id).applyAll(parseAlg(s.demo.alg, orderOf(id)));
     after.forEach((c, i) => {
       const good = daisy ? remaining(c, 0) === 0 : view(c, s.demo.mask) === view(goal, s.demo.mask);
       expect(good, s.options[i].text).toBe(i === s.answer);
@@ -76,6 +79,20 @@ describe("傻瓜式课程", () => {
       expect(remaining(c, stage)).toBe(0);
     }
   });
+  it.each([[2, 1], [2, 2], [2, 3], [5, 1], [5, 2], [6, 1], [6, 2]])("二阶练习 第 %i 步 差 %i：出题正确，跟着提示一定能完成", (step, left) => {
+    const random = seeded(step * 100 + left + 7);
+    for (let i = 0; i < 40; i++) {
+      const c = practiceState(step, left, random, 2);
+      expect(stageOf(c)).toBe(step);
+      expect(remaining(c, step)).toBe(left);
+      let guard = 0;
+      while (stageOf(c) === step) {
+        const h = nextHint(c);
+        if (h.done || ++guard > 20) throw new Error("提示没有把这一阶段做完");
+        c.applyAll(parseAlg(h.tokens.join(" "), 2));
+      }
+    }
+  });
   it("点一点的题目，正面看得见的小块里一定有答案", () => {
     const random = seeded(9);
     for (let i = 0; i < 60; i++) {
@@ -86,6 +103,7 @@ describe("傻瓜式课程", () => {
   });
   it("正文提到的颜色与画面一致", () => GREEN_ORANGE_CHECK());
   it("后五课写到的图案与画面一致", () => TOP_LAYER_CHECK());
+  it("二阶三课写到的图案与画面一致", () => CUBE2_CHECK());
   it("分段练习首尾相接，接起来就是整条公式", () => {
     for (const [id, alg] of [["3x3/middle", ALG.midRight], ["3x3/yellow-face", ALG.sune], ["3x3/top-corners", ALG.corners], ["3x3/top-edges", ALG.edges]]) {
       const parts = GUIDES[id].filter((s) => /半段：|^第.段：/.test(s.title));

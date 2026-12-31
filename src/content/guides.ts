@@ -1,5 +1,5 @@
 import { ALG } from "../core/coach";
-import { tokenize } from "../core/notation";
+import { invertAlg } from "../core/notation";
 import type { Vec3 } from "../core/cube";
 import type { Demo } from "./courses";
 import type { TapTarget } from "./practice";
@@ -39,8 +39,8 @@ const solved = { alg: "", fromSolved: true };
 const FLOWER = "F2 R2 B2 L2";
 const T = ALG.trigger;
 const times = (n: number) => Array(n).fill(T).join(" ");
-/** 把公式倒过来做，用来摆出“做到一半”或“做之前”的样子 */
-const undo = (alg: string) => tokenize(alg).reverse().map((x) => (x.endsWith("2") ? x : x.endsWith("'") ? x.slice(0, -1) : `${x}'`)).join(" ");
+/** 公式做之前的样子 */
+const undo = invertAlg;
 const { midRight: MR, midLeft: ML, yellowCross: YC, sune: S, corners: TC, edges: TE } = ALG;
 const MR_NOTES = ["顶层往左，先躲开", "右层往上", "顶层往右", "右层往下", "顶层往右", "前层逆时针", "顶层往左", "前层顺时针"];
 const YC_NOTES = ["前层顺时针，打开", "上", "左", "下", "右", "前层逆时针，关上"];
@@ -49,7 +49,7 @@ const TC_NOTES = ["右层往下", "前层顺时针", "右层往下", "后层转�
 const TE_NOTES = ["右层往上", "顶层往右", "右层往上", "顶层往左", "右层往上", "顶层往左", "右层往上", "顶层往右", "右层往下", "顶层往右", "右层转半圈"];
 const MIXED = "R U F' L2 D B' R2 U'";
 
-export const GUIDES: Record<string, GuideStep[]> = {
+const BASICS_AND_3: Record<string, GuideStep[]> = {
   "basics/pieces": [
     { kind: "show", title: "先转着看一圈", text: "这就是三阶魔方，六个面，每面九格。按住旁边空白的地方拖动，可以从各个角度看它。", demo: solved },
     { kind: "show", title: "中心块：每面正中间那一格", text: "一共 6 个，每个只有一种颜色。看，外面怎么转，中心块都待在原来的位置。", demo: { alg: "R U F' L2 D B'", mask: "centers", fromSolved: true } },
@@ -237,3 +237,69 @@ export const GUIDES: Record<string, GuideStep[]> = {
     { kind: "practice", title: "亲手复原三次", text: "", demo: solved, rounds: [{ type: "solve", stage: 7, left: 1 }, { type: "solve", stage: 7, left: 1 }, { type: "solve", stage: 7, left: 2 }] },
   ],
 };
+
+/** 三阶角块部分的某一屏，原样搬到二阶上 */
+function reuse(lesson: string, title: string, change: Partial<Base> & { done?: string } = {}): GuideStep {
+  const s = BASICS_AND_3[lesson].find((x) => x.title.startsWith(title))!;
+  const focus = Array.isArray(s.focus) ? s.focus.map((p) => p.map((v) => Math.min(v, 1)) as Vec3) : s.focus;
+  return { ...s, focus, ...change } as GuideStep;
+}
+const YF = "3x3/yellow-face", TOP = "3x3/top-corners";
+
+const CUBE2: Record<string, GuideStep[]> = {
+  "2x2/first-layer": [
+    { kind: "show", title: "二阶只有角块", text: "一共 8 个，都在顶点上，每个有三种颜色。没有中心块，所以哪一面是什么颜色，由你自己定。", demo: solved },
+    { kind: "show", title: "目标：白色底层拼好", text: "底面全白，侧面下边一圈也两两同色。上面一层先不管，所以变灰了。", demo: { alg: "", mask: "firstLayer" } },
+    { kind: "tap", title: "点一点：带白色的角", text: "白角一共 4 个，挑哪个开始都行。点一个你看得见的。", demo: { alg: "", base: "R U F' R2 U'", fromSolved: true }, target: { kind: 3, color: 2 }, done: "对，它带白色。底层就从一个这样的角开始。" },
+    { kind: "turn", title: "第一个角：把白色转到底下", text: "正在闪的角，白色朝着你。整个魔方往下翻，让白色贴着桌面，它就是基准，别的角都来配它。", demo: { alg: "x'", base: "R2 U B2 U'", mask: "firstLayer" }, focus: [[0, 1, 1]], notes: ["整个魔方一起转，点下面的 x' 键"], done: "基准放好了。各层都没动，只是换了个拿法。" },
+    { kind: "show", title: "看颜色，找下一个角的家", text: "这个角有白、绿、橙三色。左边的邻居朝前是绿色，后边的邻居朝右是橙色，它的家就在两个邻居中间。", demo: { alg: "", base: undo(T), mask: "firstLayer" }, focus: [[1, 1, 1]] },
+    { kind: "turn", title: "用右手公式放进去", text: "它就在家的正上方，做一遍右手公式就能放进去。", demo: { alg: T, mask: "firstLayer" }, focus: [[1, 1, 1]], notes: ["上", "左", "下", "右"], done: "角块到家了，白色朝下。" },
+    { kind: "turn", title: "一遍没好，就接着做", text: "这次白色朝上，要做三遍。中间看着没好也别停，一直做到它归位。", demo: { alg: times(3), mask: "firstLayer" }, focus: [[1, 1, 1]], done: "不用记几遍，看到归位就停。最多五遍。" },
+    { kind: "turn", title: "不在家的上方：先转顶层", text: "这个角的家还在右前方，可它自己跑到后面去了。先转顶层，把它带过来。", demo: { alg: `U ${T}`, mask: "firstLayer" }, focus: [[1, 1, 0]], notes: ["把角块带到右前方", "上", "左", "下", "右"], done: "先到家的正上方，再做右手公式。" },
+    { kind: "turn", title: "家不在右前方：换个拿法", text: "右手公式只管右前方。家在别处时，就把整个魔方转过来。", demo: { alg: `y ${T}`, mask: "firstLayer" }, focus: [[1, 1, 0]], notes: ["整个魔方一起转，点下面的 y 键", "上", "左", "下", "右"], done: "`y` 只是换个拿法，每一层都没有动。" },
+    { kind: "quiz", title: "底面全白了，算拼好了吗？", text: "底面四格都是白色。再看侧面下边那一圈，相邻的两格颜色一样吗？拖动空白处可以转着看。", demo: { alg: "", base: `x2 ${TC} x2`, mask: "firstLayer" }, options: [
+      { text: "算，底面已经全白了", why: "还不算。侧面颜色对不上，说明有的角站错了位置，后面会拼不下去。" },
+      { text: "不算，侧面颜色没有两两相同", why: "对。让站错的角回到顶层，再送到两个邻居中间。" },
+    ], answer: 1 },
+    { kind: "quiz", title: "顶层没有白角了，底层却没好", text: "右前方这个角在底层，但是方向歪了，怎么办？", demo: { alg: times(4), mask: "firstLayer" }, focus: [[1, 0, 1]], options: [
+      { text: "转一下底层", alg: "D", why: "底层一转，侧面就更对不上了，这个角还是歪的。" },
+      { text: "对着它做右手公式，先让它上来", alg: T, why: "对。做一遍它就回到顶层，接着做，直到归位。" },
+    ], answer: 1 },
+    { kind: "practice", title: "自己拼三次白色底层", text: "", demo: solved, rounds: [{ type: "solve", stage: 2, left: 1 }, { type: "solve", stage: 2, left: 2 }, { type: "solve", stage: 2, left: 3 }] },
+  ],
+
+  "2x2/yellow-face": [
+    { kind: "show", title: "目标：顶面四格全黄", text: "底层好了，只剩顶层四个角。这一课把它们的黄色都翻到上面，侧面颜色先不管。", demo: { alg: "", mask: "yellow" } },
+    reuse(YF, "做到一半会乱", { text: "看这条公式：底层会暂时散开，最后一步全都回来。所以开始了就要做完，别停在半路。" }),
+    reuse(YF, "前半段"),
+    reuse(YF, "后半段", { done: "顶面全黄，底层也回来了。" }),
+    reuse(YF, "连起来做一遍"),
+    { kind: "show", title: "数一数：几个角的黄色朝上？", text: "开始前先数一数。这里只有 1 个，就是正在闪的这个，它要放在左前方。", demo: { alg: "", base: undo(S), mask: "yellow" }, focus: [[0, 1, 1]] },
+    { kind: "quiz", title: "1 个：把它放在左前方", text: "现在朝上的黄角在右前方，怎么做？", demo: { alg: `U ${S}`, mask: "yellow" }, focus: [[1, 1, 1]], options: [
+      { text: "直接做公式", alg: S, why: "黄角没放对，做完还是没有全黄。" },
+      { text: "先转顶层，把黄角带到左前方，再做公式", alg: `U ${S}`, why: "对。只有 1 个时，它总要先到左前方。" },
+    ], answer: 1 },
+    { kind: "turn", title: "做完还是只有 1 个？", text: "这很正常。照样把朝上的黄角转到左前方，再做一遍就好。", demo: { alg: `U2 ${S}`, mask: "yellow" }, focus: [[1, 1, 0]], notes: ["把黄角转到左前方", ...S_NOTES], done: "还是同样的做法：摆好，做一遍，再看。" },
+    reuse(YF, "1 个都没有", { done: "变成 1 个了，接下来就会了。" }),
+    reuse(YF, "有 2 个", { done: "变成 1 个了。不管哪种开头，最多三遍。" }),
+    reuse(YF, "左前角该怎么摆"),
+    reuse(YF, "不看箭头"),
+    reuse(YF, "自己翻三次"),
+  ],
+
+  "2x2/top-corners": [
+    { kind: "show", title: "最后一步：给顶层的角换位", text: "上下两面都好了，只是顶层几个角互相站错了位置。换好它们，二阶就复原了。", demo: { alg: "", base: undo(TC) } },
+    { kind: "show", title: "找一双眼睛", text: "看每一面上边那两格，颜色相同，就像一双眼睛。正在闪的两个角，朝着你的都是橙色。", demo: { alg: "", base: `${undo(TC)} U2` }, focus: [[0, 1, 1], [1, 1, 1]] },
+    reuse(TOP, "把眼睛放到背面"),
+    reuse(TOP, "第一段"),
+    reuse(TOP, "第二段"),
+    reuse(TOP, "连起来做一遍", { done: "三个角各自回家，二阶复原了。" }),
+    reuse(TOP, "眼睛在右面"),
+    reuse(TOP, "哪一面都没有眼睛"),
+    { kind: "turn", title: "最后，把顶层转正", text: "每一面上边两格都同色，只是和下面错开了。转一下顶层就对齐。", demo: { alg: "U'" }, done: "六面全部同色，复原了！" },
+    reuse(TOP, "不看箭头"),
+    reuse(TOP, "自己换三次", { title: "亲手复原三次" }),
+  ],
+};
+
+export const GUIDES: Record<string, GuideStep[]> = { ...BASICS_AND_3, ...CUBE2 };

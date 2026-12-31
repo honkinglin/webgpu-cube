@@ -288,25 +288,29 @@ function middleStep(ctx: Ctx) {
   throw new Error("找不到中层棱块");
 }
 
-/** 当前做到第几个阶段；全部复原时返回阶段总数 */
+/** 二阶的三个阶段，对应三阶的哪几步。做法相同，跟转课和毕业关统一用三阶的编号 */
+const STEPS_2 = [2, 5, 6];
+export const stepsFor = (n: number) => (n === 2 ? STEPS_2 : STAGES_3.map((_, i) => i));
+
+/** 当前做到第几步，用三阶的阶段编号；全部复原时返回 8 */
 export function stageOf(s: CubeState, fullFlower = false): number {
   const h = nextHint(s, fullFlower);
-  return h.done ? stagesFor(s.n).length : h.stage;
+  return h.done ? STAGES_3.length : stepsFor(s.n)[h.stage];
 }
 
-/** 三阶最后四个阶段各自反复使用的公式和完成条件 */
+/** 最后四步各自反复使用的公式和完成条件 */
 const TOP_STAGES: Record<number, { alg: string; goal: (c: Ctx) => boolean }> = {
   4: { alg: ALG.yellowCross, goal: yellowCross },
   5: { alg: ALG.sune, goal: yellowFace },
   6: { alg: ALG.corners, goal: topCorners },
   7: { alg: ALG.edges, goal: upToAuf(allSolved) },
 };
-/** 三阶每个阶段会用到的公式 */
+/** 每一步会用到的公式 */
 export const stageAlgs = (stage: number): string[] =>
   stage === 2 ? [ALG.trigger] : stage === 3 ? [ALG.midRight, ALG.midLeft] : TOP_STAGES[stage] ? [TOP_STAGES[stage].alg] : [];
 
 /**
- * 三阶某个阶段还差多少：前四个阶段是没放好的块数（小花要求四瓣都朝上），
+ * 某一步还差多少：前四个阶段是没放好的块数（小花要求四瓣都朝上），
  * 之后的阶段是公式还要做几遍。公式做到一半时没有意义，要用做之前的状态来算。
  */
 export function remaining(s: CubeState, stage: number): number {

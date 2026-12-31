@@ -1,5 +1,5 @@
 import { t } from "../i18n/t";
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { ALL_LESSONS, COURSES } from "../content/courses";
 import { describeToken } from "../core/notation";
 import type { Guide } from "../stage/guide";
@@ -34,6 +34,21 @@ const leftText = (stage: number, n: number) =>
 
 const doneLabel = (id: string) => ALL_LESSONS.findIndex((l) => l.lesson.id === id);
 
+/** 转对、转错的说明。窄屏上可能被底部按钮挡住，出现时滚到看得见的位置 */
+export function Message({ message }: { message: { good: boolean; text: () => string } | null }) {
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (message) el.current?.scrollIntoView({ block: "nearest" }); }, [message]);
+  return (
+    <div class="guide-message" aria-live="polite" ref={el}>
+      {message && <p class={message.good ? "good" : "bad"}><Rich>{message.text()}</Rich></p>}
+    </div>
+  );
+}
+
+/** 二阶和三阶课程列表末尾的毕业关入口 */
+export const GraduateLink = ({ order }: { order: number }) =>
+  <a class="graduate" href={`#/graduate/${order}`}>{t("毕业关：自己复原一颗 {n} 阶", { n: order })}</a>;
+
 function Catalog({ id }: { id: string }) {
   useStore(progress);
   return (
@@ -51,6 +66,7 @@ function Catalog({ id }: { id: string }) {
               </li>
             ))}
           </ol>
+          {(c.id === "2x2" || c.id === "3x3") && <GraduateLink order={c.order} />}
         </section>
       ))}
     </details>
@@ -60,13 +76,14 @@ function Catalog({ id }: { id: string }) {
 function Finish({ guide }: { guide: Guide }) {
   const next = ALL_LESSONS[doneLabel(guide.id) + 1];
   const learned = progress.has(guide.id);
-  if (learned && guide.id === "3x3/top-edges") return (
+  if (learned && (guide.id === "3x3/top-edges" || guide.id === "2x2/top-corners")) return (
     <>
-      <h1>{t("你会复原三阶魔方了")}</h1>
-      <p>{t("八步全学完了。现在找一颗打乱的魔方，从头到尾自己拼一次，卡住时教练会告诉你下一步。")}</p>
+      <h1>{guide.order === 3 ? t("三阶的课全学完了") : t("二阶的课全学完了")}</h1>
+      <p>{t("最后一关：给你一颗完整打乱的魔方，从头到尾自己拼一次。卡住了可以求助，教练会告诉你下一步。")}</p>
       <div class="guide-nav">
-        <a class="button" href="#/solve">{t("复原手上的魔方")}</a>
-        <a class="button quiet" href="#/play">{t("在线拧一颗")}</a>
+        <a class="button" href={`#/graduate/${guide.order}`}>{t("去毕业关")}</a>
+        {guide.order === 2 && next && <a class="button quiet" href={`#/learn/${next.lesson.id}`}>{t("下一课：{title}", { title: t(next.lesson.title) })}</a>}
+        <a class="button quiet" href="#/solve">{t("复原手上的魔方")}</a>
         <button type="button" class="button quiet" onClick={() => guide.go(0)}>{t("从头再看一遍")}</button>
       </div>
     </>
@@ -152,9 +169,7 @@ export function GuidePanel({ id, guide }: { id: string; guide: Guide }) {
       </div>
       {s && (
         <>
-          <div class="guide-message" aria-live="polite">
-            {guide.message && <p class={guide.message.good ? "good" : "bad"}><Rich>{guide.message.text()}</Rich></p>}
-          </div>
+          <Message message={guide.message} />
           {!guide.done && (guide.turning || canHint) && (
             <div class="row">
               {canHint && <button type="button" class="button small quiet" disabled={guide.busy} onClick={() => guide.askHint()}>{t("给我提示")}</button>}
