@@ -10,7 +10,7 @@ import { STICKER_HEX } from "../stage/palette";
 import { useStore } from "../stage/store";
 import { ProgressCube } from "./progress";
 import { RecordsBlock } from "./records";
-import { Tokens, formatDate, formatTime } from "./text";
+import { Tokens, formatTime } from "./text";
 
 function Timer({ session }: { session: Session }) {
   const [, tick] = useReducer((n: number) => n + 1, 0);
@@ -153,12 +153,12 @@ export function Coach({ session, full = true }: { session: Session; full?: boole
   );
 }
 
-export function PlayDeck({ session, daily }: { session: Session; daily?: Daily }) {
+export function PlayDeck({ session, challenge }: { session: Session; /** 打乱是指定好的：不能换阶数，做完才能重来 */ challenge?: { title: string; done: boolean } }) {
   useStore(session);
   return (
     <>
       <div class="deck-top">
-        {daily ? <strong class="daily-date">{formatDate(new Date(`${daily.day}T00:00`), { month: "long", day: "numeric" })}</strong> : <div class="orders tray" role="group" aria-label={t("魔方阶数")}>
+        {challenge ? <strong class="daily-date">{challenge.title}</strong> : <div class="orders tray" role="group" aria-label={t("魔方阶数")}>
           {ORDERS.map((n) => (
             <button type="button" key={n} aria-pressed={n === session.order} aria-label={t("{n} 阶", { n })} disabled={session.busy}
               onClick={() => session.setOrder(n)}>{n}</button>
@@ -166,7 +166,7 @@ export function PlayDeck({ session, daily }: { session: Session; daily?: Daily }
           <span>{t("阶")}</span>
         </div>}
         <Timer session={session} />
-        {(!daily || daily.sealed || daily.result) && <button type="button" class={daily?.result ? "button quiet small narrow-only" : "button small narrow-only"} disabled={session.busy} onClick={() => void session.scramble()}>{session.busy ? t("正在打乱") : !daily ? t("打乱") : daily.result ? t("再拧一遍") : t("开始")}</button>}
+        {(!challenge || session.sealed || challenge.done) && <button type="button" class={challenge?.done ? "button quiet small narrow-only" : "button small narrow-only"} disabled={session.busy} onClick={() => void session.scramble()}>{session.busy ? t("正在打乱") : !challenge ? t("打乱") : challenge.done ? t("再拧一遍") : t("开始")}</button>}
       </div>
       <div class="deck-bottom">
         {session.hint && !session.hint.done && (

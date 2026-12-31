@@ -6,6 +6,7 @@ import { ALL_LESSONS } from "../content/courses";
 import type { Daily } from "../stage/daily";
 import type { Stage } from "../stage/stage";
 import { useStore } from "../stage/store";
+import { OfflineNote } from "./offline";
 import { ProgressCube, progress } from "./progress";
 
 /** 标题画面的自动表演：慢慢打乱，再原路拧回来 */
@@ -62,6 +63,7 @@ export function Home({ daily }: { daily: Daily }) {
         <a class="button quiet" href="#/algs/f2l">{t("公式图鉴")}<span>{t("前两层到高阶")}</span></a>
       </nav>
       {started && <ProgressCube />}
+      <OfflineNote />
     </div>
   );
 }

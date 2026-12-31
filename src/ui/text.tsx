@@ -42,6 +42,9 @@ export const AlgText = ({ alg }: { alg: string }) => (
 /** 日期跟随当前语言 */
 export const formatDate = (d: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(i18n.lang === "zh" ? "zh-CN" : "en", options).format(d);
 
+/** 写在句子里的用时，不到一分钟的带上单位 */
+export const sayTime = (ms: number) => (ms < 60000 ? t("{n} 秒", { n: formatTime(ms) }) : formatTime(ms));
+
 export function formatTime(ms: number) {
   const cs = Math.floor(ms / 10);
   const m = Math.floor(cs / 6000), s = Math.floor(cs / 100) % 60, c = cs % 100;

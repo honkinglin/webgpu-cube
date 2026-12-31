@@ -70,7 +70,19 @@ export class Session extends Store {
     this.newBest = false;
   }
 
-  private save() {
+  /** 回到复原好、什么都没做过的样子 */
+  protected blank() {
+    this.state = new CubeState(this.order);
+    this.history = [];
+    this.redoStack = [];
+    this.help = 0;
+    this.scrambled = "";
+    this.timer = "idle";
+    this.elapsed = 0;
+    this.newBest = false;
+  }
+
+  protected save() {
     const data: Saved = { cubies: this.state.cubies, history: this.history, help: this.help, scrambled: this.scrambled, timer: this.timer, elapsed: this.time };
     writeLocal(this.key, { ...data, ...this.extra() });
   }

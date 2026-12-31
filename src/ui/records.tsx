@@ -4,6 +4,7 @@ import { t } from "../i18n/t";
 import { average, counts, records, type Help, type Solve } from "../stage/records";
 import type { Session } from "../stage/session";
 import { useStore } from "../stage/store";
+import { ShareButton, duelLink, duelText } from "./share";
 import { AlgText, formatDate, formatTime } from "./text";
 
 export const helpText = (help: Help) => (help === 2 ? t("用过演示") : help === 1 ? t("看过提示") : "");
@@ -119,6 +120,7 @@ export function RecordsPanel({ session }: { session: Session }) {
                   <AlgText alg={s.alg} />
                   <div class="row">
                     <button type="button" class="button small quiet" disabled={session.busy} onClick={() => again(s)}>{t("用这个打乱再拧一遍")}</button>
+                    <ShareButton small url={duelLink({ ...s, order })} text={duelText({ ...s, order })} label={t("发给朋友")} />
                     <button type="button" class="link" onClick={() => records.remove(order, s)}>{t("删除")}</button>
                   </div>
                 </details>

@@ -14,6 +14,17 @@
         document.documentElement.dataset.theme = t === "light" ? "light" : "dark";
       })();
     </script>
+    <!-- 不写 og:url，否则有的平台会用它换掉带打乱的链接。图片必须是完整网址 -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="拧一下 Twist" />
+    <meta property="og:title" content="拧一下：在线魔方与复原教程" />
+    <meta property="og:description" content="打开网页就能拧的 3D 魔方，教你从零复原。Play and learn the cube online." />
+    <meta property="og:image" content="https://webgpu-cube.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   </head>
   <body>
