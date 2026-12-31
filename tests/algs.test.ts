@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CubeState, U, YELLOW, WHITE, pieceKind, type Cubie } from "../src/core/cube";
+import { CubeState, B, F, L, R, U, YELLOW, WHITE, pieceKind, type Cubie } from "../src/core/cube";
 import { invertMoves, parseAlg } from "../src/core/notation";
 import { BIG, F2L, OLL, PLL } from "../src/content/algs";
+import { OLL_GROUPS, PLL_GROUPS } from "../src/content/drill";
 
 /** 黄色朝上、公式执行前的情况 */
 const caseState = (alg: string, n = 3) =>
@@ -67,12 +68,52 @@ describe("公式库", () => {
     expect([1, 2]).toContain(broken.length);
     expect(new Set(broken.map((q) => `${q.home[0]}${q.home[2]}`)).size).toBe(1);
   });
-  it("F2L 情况互不重复", () => {
-    const keys = F2L.map((c) => {
-      const s = caseState(c.alg);
-      return f2l(s).filter((q) => !solvedPiece(s, q)).map((q) => q.home.join("") + q.pos.join("") + s.stickers(q).map((t) => `${t.face}${t.color}`).join("")).join("|");
-    });
-    expect(new Set(keys).size).toBe(F2L.length);
+  it("F2L 41 种情况互不重复，加上已放好的正好是全部", () => {
+    const pair = (s: CubeState) => s.cubies.filter((q) => q.home.join() === "0,2,2" || q.home.join() === "0,1,2")
+      .map((q) => q.home.join("") + q.pos.join("") + s.stickers(q).map((t) => `${t.face}${t.color}`).join("")).join("|");
+    const keys = new Set(["", ...F2L.map((c) => c.alg)].map((a) => canonical(caseState(a), pair, false)));
+    expect(keys.size).toBe(42);
+    expect(new Set(F2L.map((c) => c.id)).size).toBe(41);
+  });
+  it.each(F2L.map((c) => [c.name, c.alg]))("F2L %s 名字和画面一致", (name, alg) => {
+    const s = caseState(alg);
+    const at = (home: string) => s.cubies.find((q) => q.home.join() === home)!;
+    const [corner, edge] = s.cubies.filter((q) => ["0,2,2", "0,1,2"].includes(q.home.join())).sort((a, b) => pieceKind(3, b.home) - pieceKind(3, a.home));
+    expect(at("0,2,2")).toBe(corner);
+    const FACE: Record<string, number> = { 前: F, 后: B, 左: L, 右: R, 上: U };
+    const white = /白朝(.)/.exec(name)?.[1];
+    if (white) expect(s.stickers(corner).find((x) => x.color === WHITE)!.face).toBe(FACE[white]);
+    expect(corner.pos).toEqual([2, /角在槽里|角已归位|没反|也反了|角对了/.test(name) ? 0 : 2, 2]);
+    const color = /(.)朝上$/.exec(name)?.[1];
+    if (color) expect(s.colorAt(edge.pos, U)).toBe(color === "绿" ? F : L);
+    const side = /棱在([前后左右])/.exec(name)?.[1];
+    if (side) expect(s.stickers(edge).map((x) => x.face).sort()).toEqual([U, FACE[side]].sort());
+    if (!color) {
+      expect(edge.pos).toEqual([2, 1, 2]);
+      expect(solvedPiece(s, edge)).toBe(!/反了/.test(name));
+    }
+  });
+  it("分组没有漏掉或重复", () => {
+    const ids = (g: typeof PLL_GROUPS) => g.flatMap((x) => x.items.map((c) => c.id)).sort();
+    expect(ids(PLL_GROUPS)).toEqual(PLL.map((c) => c.id).sort());
+    expect(ids(OLL_GROUPS)).toEqual(OLL.map((c) => c.id).sort());
+  });
+  it("PLL 分组和实际换动的块一致", () => {
+    for (const g of PLL_GROUPS) for (const c of g.items) {
+      // 转顶层对齐以后，看最少有几个角、几条棱不在原位
+      const moved = Array.from({ length: 4 }, (_, i) => {
+        const s = caseState(c.alg).applyAll(parseAlg(Array(i).fill("U").join(" "), 3));
+        const off = s.cubies.filter((q) => q.home[1] === 0 && !solvedPiece(s, q));
+        return [off.filter((q) => pieceKind(3, q.home) === 3), off.filter((q) => pieceKind(3, q.home) === 2)];
+      });
+      const only = (kind: number) => moved.some((m) => m[1 - kind].length === 0);
+      expect(g.id === "edges" ? only(1) : g.id === "corners" ? only(0) : !only(0) && !only(1), c.name).toBe(true);
+      if (g.id === "adjacent" || g.id === "diagonal") {
+        const two = moved.find((m) => m[0].length === 2)![0];
+        const same = [0, 2].filter((a) => two[0].home[a] === two[1].home[a]).length;
+        expect(same, c.name).toBe(g.id === "adjacent" ? 1 : 0);
+      }
+    }
   });
   it.each(BIG.map((c) => [c.name, c.alg, c.order] as const))("%s 不破坏中心", (_, alg, n) => {
     const s = caseState(alg, n);

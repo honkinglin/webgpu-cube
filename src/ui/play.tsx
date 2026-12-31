@@ -45,19 +45,21 @@ export interface Turnable { order: number; state: CubeState; busy: boolean; seal
   /** 接下来该按的键，会高亮 */
   expected?: string;
   /** 用不到整体转动时可以不显示 */
-  rotations?: boolean }
+  rotations?: boolean;
+  /** 三阶的公式练习才需要：外面两层一起转，和中间那层 */
+  wide?: boolean; slice?: boolean }
 
 export function Keypad({ session }: { session: Turnable }) {
   const [depth, setDepth] = useState<number | "w">(1);
   const n = session.order, off = session.busy || session.sealed;
   const depths = Math.floor(n / 2);
   // "w" 是外面两层一起转
-  const layer = depth === "w" ? (depths > 1 ? depth : 1) : Math.min(depth, depths);
+  const layer = depth === "w" ? (depths > 1 || session.wide ? depth : 1) : Math.min(depth, depths);
   const { expected } = session;
   // 教练要转哪一层，就先帮忙切到那一层
   useEffect(() => {
-    if (!expected || depths < 2 || "xyz".includes(expected[0])) return;
-    setDepth(expected.includes("w") ? "w" : Number(/^\d/.exec(expected)?.[0] ?? 1));
+    if (!expected || (depths < 2 && !session.wide) || "xyzM".includes(expected[0])) return;
+    setDepth(/w|^[a-z]/.test(expected) ? "w" : Number(/^\d/.exec(expected)?.[0] ?? 1));
   }, [expected, depths]);
   // 奇数阶用当前中心的颜色给按键上色，整体转动后颜色也跟着变
   const colorOf = (face: number) => {
@@ -76,7 +78,7 @@ export function Keypad({ session }: { session: Turnable }) {
           <button type="button" key={r} class={r === session.expected ? "wanted" : undefined} disabled={off} title={describeToken(r)} aria-label={`${r}, ${describeToken(r)}`} onClick={() => session.input(r)}>{r}</button>
         ))}
       </div>}
-      {depths > 1 && (
+      {(depths > 1 || session.wide) && (
         <div class="depths layers tray" role="group" aria-label={t("转第几层")}>
           <span>{t("转第几层")}</span>
           {Array.from({ length: depths }, (_, i) => i + 1).map((d) => (
@@ -85,10 +87,16 @@ export function Keypad({ session }: { session: Turnable }) {
           <button type="button" aria-pressed={layer === "w"} onClick={() => setDepth("w")}>{t("外两层")}</button>
         </div>
       )}
+      {session.slice && <div class="depths tray" role="group" aria-label={t("中间那层")}>
+        <span>{t("中层")}</span>
+        {["M", "M'"].map((m) => (
+          <button type="button" key={m} class={m === expected ? "wanted" : undefined} disabled={off} title={describeToken(m)} aria-label={`${m}, ${describeToken(m)}`} onClick={() => session.input(m)}>{m}</button>
+        ))}
+      </div>}
       </div>
       <div class="keypad" role="group" aria-label={t("转动按键")}>
         {["", "'"].map((prime) => FACES.map(({ key, face }) => {
-          const token = layer === "w" ? `${key}w${prime}` : `${layer > 1 ? layer : ""}${key}${prime}`;
+          const token = layer === "w" ? `${n === 3 ? key.toLowerCase() : `${key}w`}${prime}` : `${layer > 1 ? layer : ""}${key}${prime}`;
           const c = colorOf(face);
           return (
             <button

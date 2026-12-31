@@ -9,6 +9,9 @@ export interface AlgCase {
   note?: string;
 }
 
+/** 公式页的分组，也是随机练习的范围 */
+export interface AlgGroup { id: string; name: string; items: AlgCase[] }
+
 export const OLL: AlgCase[] = ([
   [1, "R U2 R2 F R F' U2 R' F R F'"],
   [2, "F R U R' U' F' f R U R' U' f'"],
@@ -93,21 +96,68 @@ export const PLL: AlgCase[] = ([
   ["Z", "M' U M2 U M2 U M' U2 M2"],
 ] as [string, string][]).map(([n, alg]) => ({ id: `pll-${n}`, name: `${n} perm`, alg }));
 
-/** F2L 入门常用情况，槽位都在右前方 */
-export const F2L: AlgCase[] = [
-  { id: "f2l-1", name: "白朝前，棱在右", alg: "U R U' R'", note: "最基本的插入，朝右开口" },
-  { id: "f2l-2", name: "白朝右，棱在前", alg: "U' F' U F", note: "上一条的镜像，朝前开口" },
-  { id: "f2l-3", name: "白朝右，棱在后", alg: "R U R'", note: "三步就能放进去" },
-  { id: "f2l-4", name: "白朝前，棱在左", alg: "F' U' F", note: "上一条的镜像" },
-  { id: "f2l-5", name: "白朝上，棱已归位", alg: "R U R' U' R U R' U' R U R'", note: "连做三遍右手公式，最后一个 U' 可以省掉" },
-  { id: "f2l-6", name: "白朝上，棱在右", alg: "R U2 R' U' R U R'" },
-  { id: "f2l-7", name: "白朝上，棱在前", alg: "F' U2 F U F' U' F", note: "上一条的镜像" },
-  { id: "f2l-8", name: "白朝右，棱在右", alg: "U' R U' R' U R U R'" },
-  { id: "f2l-9", name: "白朝前，棱在前", alg: "U F' U F U' F' U' F", note: "上一条的镜像" },
-  { id: "f2l-10", name: "白朝右，棱在左", alg: "U' R U R' U R U R'" },
-  { id: "f2l-11", name: "白朝前，棱在后", alg: "U F' U' F U' F' U' F", note: "上一条的镜像" },
-  { id: "f2l-12", name: "白朝上，棱在槽里但反了", alg: "R U' R' U F' U F", note: "先把棱带出来，再和角一起放回去" },
+/**
+ * F2L 全部 41 种情况，槽位都在右前方，按“黄上绿前”的拿法描述。
+ * 解法只用 R U R' 和 F' U F 这类三步小公式拼成，不求最快，求好记。
+ */
+export const F2L_GROUPS: AlgGroup[] = [
+  { id: "basic", name: "先学这 4 种", items: [
+    { id: "f2l-1", name: "白朝前，棱在右，绿朝上", alg: "U R U' R'", note: "最基本的插入，朝右开口" },
+    { id: "f2l-2", name: "白朝右，棱在前，橙朝上", alg: "U' F' U F", note: "上一条的镜像，朝前开口" },
+    { id: "f2l-3", name: "白朝右，棱在后，绿朝上", alg: "R U R'", note: "三步就能放进去" },
+    { id: "f2l-4", name: "白朝前，棱在左，橙朝上", alg: "F' U' F", note: "上一条的镜像" },
+  ] },
+  { id: "front", name: "角在顶层，白朝前", items: [
+    { id: "f2l-9", name: "白朝前，棱在前，橙朝上", alg: "U F' U F U' F' U' F" },
+    { id: "f2l-11", name: "白朝前，棱在后，橙朝上", alg: "U F' U' F U' F' U' F" },
+    { id: "f2l-15", name: "白朝前，棱在后，绿朝上", alg: "U' R U R' U2 R U' R'" },
+    { id: "f2l-16", name: "白朝前，棱在左，绿朝上", alg: "U' R U2 R' U2 R U' R'" },
+    { id: "f2l-14", name: "白朝前，棱在前，绿朝上", alg: "F' U F U2 R U R'" },
+    { id: "f2l-13", name: "白朝前，棱在右，橙朝上", alg: "U' R U2 R' U F' U' F" },
+  ] },
+  { id: "right", name: "角在顶层，白朝右", items: [
+    { id: "f2l-8", name: "白朝右，棱在右，绿朝上", alg: "U' R U' R' U R U R'" },
+    { id: "f2l-10", name: "白朝右，棱在左，绿朝上", alg: "U' R U R' U R U R'" },
+    { id: "f2l-20", name: "白朝右，棱在左，橙朝上", alg: "U F' U' F U2 F' U F" },
+    { id: "f2l-19", name: "白朝右，棱在后，橙朝上", alg: "U F' U2 F U2 F' U F" },
+    { id: "f2l-18", name: "白朝右，棱在右，橙朝上", alg: "R U' R' U2 F' U' F" },
+    { id: "f2l-17", name: "白朝右，棱在前，绿朝上", alg: "U F' U2 F U' R U R'" },
+  ] },
+  { id: "up", name: "角在顶层，白朝上", items: [
+    { id: "f2l-6", name: "白朝上，棱在右，绿朝上", alg: "R U2 R' U' R U R'" },
+    { id: "f2l-7", name: "白朝上，棱在前，橙朝上", alg: "F' U2 F U F' U' F", note: "上一条的镜像" },
+    { id: "f2l-25", name: "白朝上，棱在左，绿朝上", alg: "R U' R' U2 R U R'" },
+    { id: "f2l-24", name: "白朝上，棱在后，橙朝上", alg: "U2 R U R' F' U' F" },
+    { id: "f2l-23", name: "白朝上，棱在后，绿朝上", alg: "U R U2 R' U R U' R'" },
+    { id: "f2l-26", name: "白朝上，棱在左，橙朝上", alg: "U' F' U2 F U' F' U F", note: "上一条的镜像" },
+    { id: "f2l-22", name: "白朝上，棱在前，绿朝上", alg: "R U R' F' U F R U R'", note: "三个小公式连着做" },
+    { id: "f2l-21", name: "白朝上，棱在右，橙朝上", alg: "F' U' F R U' R' F' U' F", note: "上一条的镜像" },
+  ] },
+  { id: "edge", name: "角在顶层，棱在槽里", items: [
+    { id: "f2l-5", name: "白朝上，棱已归位", alg: "R U R' U' R U R' U' R U R'", note: "连做三遍右手公式，最后一个 U' 可以省掉" },
+    { id: "f2l-12", name: "白朝上，棱在槽里但反了", alg: "R U' R' U F' U F", note: "先把棱带出来，再和角一起放回去" },
+    { id: "f2l-27", name: "白朝前，棱已归位", alg: "U' R U' R' U2 R U' R'" },
+    { id: "f2l-29", name: "白朝右，棱已归位", alg: "U R U R' U2 R U R'" },
+    { id: "f2l-28", name: "白朝前，棱在槽里但反了", alg: "U' R U R' U F' U' F" },
+    { id: "f2l-30", name: "白朝右，棱在槽里但反了", alg: "U F' U' F U' R U R'", note: "上一条的镜像" },
+  ] },
+  { id: "corner", name: "角在槽里，棱在顶层", items: [
+    { id: "f2l-33", name: "角在槽里白朝前，绿朝上", alg: "R U' R' U R U' R'" },
+    { id: "f2l-35", name: "角在槽里白朝右，绿朝上", alg: "R U R' U' R U R'" },
+    { id: "f2l-31", name: "角已归位，绿朝上", alg: "U' F' U' F U R U R'" },
+    { id: "f2l-32", name: "角已归位，橙朝上", alg: "R U2 R' U2 F' U' F" },
+    { id: "f2l-34", name: "角在槽里白朝前，橙朝上", alg: "U' R U' R' F' U' F" },
+    { id: "f2l-36", name: "角在槽里白朝右，橙朝上", alg: "U R U2 R' F' U2 F" },
+  ] },
+  { id: "both", name: "角和棱都在槽里", items: [
+    { id: "f2l-38", name: "白朝前，棱没反", alg: "R U R' U' R U2 R' U' R U R'" },
+    { id: "f2l-40", name: "白朝右，棱没反", alg: "R U' R' U R U2 R' U R U' R'" },
+    { id: "f2l-39", name: "白朝前，棱也反了", alg: "F' U F R U' R' U2 R U R'" },
+    { id: "f2l-41", name: "白朝右，棱也反了", alg: "R U' R' U2 R U R' F' U' F" },
+    { id: "f2l-37", name: "角对了，只有棱反了", alg: "R U R' U2 R U2 R' U F' U' F" },
+  ] },
 ];
+export const F2L: AlgCase[] = F2L_GROUPS.flatMap((g) => g.items);
 
 export interface BigAlg extends AlgCase { order: number; solvesTo: "reduced" | "solved" }
 /** 高阶专用公式 */
