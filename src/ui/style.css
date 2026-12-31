@@ -448,10 +448,18 @@ main { height: 100%; --side: 25rem; }
   .title h1 { font-size: 4rem; }
   .title .progress { text-align: left; }
 }
+@media (max-width: 860px) {
+  /* 有箭头时只留下用得到的那一排，给课文腾地方 */
+  .keypad-wrap[data-want="spin"] .layers, .keypad-wrap[data-want="layer"] .spins { display: none; }
+  /* 四阶有十个阶段，窄屏只显示正在做的，免得把提示挤出屏幕 */
+  .exam .stages:has(li:nth-child(9)) li:not(.now) { display: none; }
+}
 /* 矮屏手机跟着教练拧时，把魔方缩小一点，让全部按键留在屏幕里 */
 @media (max-width: 860px) and (max-height: 760px) {
   .view-play .deck:has(.deck-hint) .stage-host, .view-duel .deck:has(.deck-hint) .stage-host { height: 25svh; }
   .deck:has(.deck-hint) .sticker-key { aspect-ratio: 1.55; }
+  .guided .deck:has(.layers) .stage-host { height: 27svh; }
+  .guided .deck:has(.layers) .sticker-key { aspect-ratio: 1.7; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (max-width: 480px) {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { describeToken } from "../core/notation";
 import { t } from "../i18n/t";
-import { examRecord, type Exam, type ExamOrder } from "../stage/exam";
+import { EXAM_ORDERS, examRecord, type Exam } from "../stage/exam";
 import { useStore } from "../stage/store";
 import { Message } from "./guide";
 import { Keypad } from "./play";
@@ -39,7 +39,7 @@ export function ExamDeck({ exam }: { exam: Exam }) {
 function Orders({ exam }: { exam: Exam }) {
   return (
     <div class="tray" role="group" aria-label={t("魔方阶数")}>
-      {([2, 3] as ExamOrder[]).map((n) => <a key={n} href={`#/graduate/${n}`} aria-current={n === exam.order ? "page" : undefined}>{t("{n} 阶", { n })}</a>)}
+      {EXAM_ORDERS.map((n) => <a key={n} href={`#/graduate/${n}`} aria-current={n === exam.order ? "page" : undefined}>{t("{n} 阶", { n })}</a>)}
     </div>
   );
 }
@@ -91,7 +91,7 @@ function Running({ exam }: { exam: Exam }) {
 }
 
 function Done({ exam }: { exam: Exam }) {
-  const { stages, helps, helped, weakest, previous } = exam;
+  const { rows: stages, helps, helped, weakest, previous } = exam;
   const most = Math.max(...helps);
   const weak = stages[weakest];
   return (

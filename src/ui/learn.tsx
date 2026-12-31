@@ -6,7 +6,7 @@ import type { Player } from "../stage/player";
 import { useStore } from "../stage/store";
 import { GUIDES } from "../content/guides";
 import { AlgRow } from "./algs";
-import { GraduateLink } from "./guide";
+import { GRADUATE, GraduateLink } from "./guide";
 import { ProgressCube, progress } from "./progress";
 import { AlgText, Rich } from "./text";
 
@@ -84,7 +84,7 @@ export function LearnPanel({ id, player }: { id: string; player: Player }) {
           </li>
         ))}
       </ol>
-      {(course.id === "2x2" || course.id === "3x3") && <GraduateLink order={course.order} />}
+      {course.id in GRADUATE && <GraduateLink order={course.order} />}
       <article class="lesson">
         <h1>{t(lesson.title)}</h1>
         {lesson.id in GUIDES && <a class="button" href={`#/learn/${lesson.id}`}>{t("一步一步跟着学")}</a>}

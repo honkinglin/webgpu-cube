@@ -68,16 +68,16 @@ export function Keypad({ session }: { session: Turnable }) {
     return session.state.colorAt(p, face);
   };
   return (
-    <div class={session.sealed ? "keypad-wrap sealed" : "keypad-wrap"}>
+    <div class={session.sealed ? "keypad-wrap sealed" : "keypad-wrap"} data-want={depths > 1 && expected ? ("xyz".includes(expected[0]) ? "spin" : "layer") : undefined}>
       <div class="row">
-      {session.rotations !== false && <div class="depths tray" role="group" aria-label={t("整体转动")}>
+      {session.rotations !== false && <div class="depths spins tray" role="group" aria-label={t("整体转动")}>
         <span>{t("整体转")}</span>
         {["x", "x'", "y", "y'", "z", "z'"].map((r) => (
           <button type="button" key={r} class={r === session.expected ? "wanted" : undefined} disabled={off} title={describeToken(r)} aria-label={`${r}, ${describeToken(r)}`} onClick={() => session.input(r)}>{r}</button>
         ))}
       </div>}
       {depths > 1 && (
-        <div class="depths tray" role="group" aria-label={t("转第几层")}>
+        <div class="depths layers tray" role="group" aria-label={t("转第几层")}>
           <span>{t("转第几层")}</span>
           {Array.from({ length: depths }, (_, i) => i + 1).map((d) => (
             <button type="button" key={d} aria-pressed={d === layer} onClick={() => setDepth(d)}>{d}</button>

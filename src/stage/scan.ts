@@ -9,9 +9,12 @@ import { Store, readLocal, writeLocal } from "./store";
 
 /** 录入顺序：先绕着四个侧面转一圈，再看顶面和底面 */
 export const SCAN_FACES = [F, R, B, L, U, D];
-export type ScanOrder = 2 | 3;
+export type ScanOrder = 2 | 3 | 4;
+export const SCAN_ORDERS: ScanOrder[] = [2, 3, 4];
 type ActiveHint = Extract<Hint, { done: false }>;
-interface Saved { order: ScanOrder; cells: Record<ScanOrder, Cells>; at: number; solving: Cubie[] | null; steps: number }
+interface Saved { order: ScanOrder; cells: Record<ScanOrder, Cells>; at: number; solving: Cubie[] | null; steps: number;
+  /** 正在做的这一小步是从什么样子开始的，做到了第几下 */
+  base?: Cubie[]; step?: number }
 
 const CENTERS = [0, 1, 2, 3, 4, 5].map((f) => learnHold().colorAt([1, 1, 1].map((v, i) => (i === f >> 1 ? (f & 1 ? 0 : 2) : v)) as Vec3, f));
 /** 三阶的中心块由拿法决定，先替用户填好 */
@@ -23,7 +26,7 @@ const validCells = (n: number, c: unknown): c is Cells =>
 /** 复原手上的魔方：先逐面录入颜色，检查通过后由教练一步步带着转实物 */
 export class Scan extends Store {
   order: ScanOrder = 3;
-  cells: Record<ScanOrder, Cells> = { 2: emptyCells(2), 3: emptyCells(3) };
+  cells: Record<ScanOrder, Cells> = { 2: emptyCells(2), 3: emptyCells(3), 4: emptyCells(4) };
   /** 正在录第几面，对应 SCAN_FACES */
   at = 0;
   /** 正在填的格子，-1 表示这一面填满了 */
@@ -36,28 +39,43 @@ export class Scan extends Store {
   step = 0;
   /** 已经转了多少步 */
   steps = 0;
-  private past: { hint: ActiveHint; step: number; move: Move }[] = [];
+  private past: { hint: ActiveHint; step: number; move: Move; base: CubeState | null }[] = [];
+  private base: CubeState | null = null;
   private undoing = new WeakSet<Move>();
   private stage: Stage | null = null;
 
   constructor() {
     super();
     const saved = readLocal<Saved | null>("scan", null);
-    if (saved && (saved.order === 2 || saved.order === 3) && validCells(2, saved.cells?.[2]) && validCells(3, saved.cells?.[3])) {
+    if (saved && SCAN_ORDERS.includes(saved.order) && validCells(2, saved.cells?.[2]) && validCells(3, saved.cells?.[3])) {
       this.order = saved.order;
-      this.cells = saved.cells;
+      // 以前存的没有四阶
+      this.cells = { ...saved.cells, 4: validCells(4, saved.cells[4]) ? saved.cells[4] : emptyCells(4) };
       this.at = saved.at in SCAN_FACES ? saved.at : 0;
       if (saved.solving?.length === new CubeState(saved.order).cubies.length) {
         this.state = new CubeState(saved.order, saved.solving);
-        this.hint = nextHint(this.state);
+        this.plan();
+        this.resume(saved);
         this.steps = saved.steps;
       }
     }
     this.cursor = this.firstEmpty();
   }
 
+  /** 公式做到一半关掉过：接着原来那一小步，不从散开的样子重新算 */
+  private resume({ base, step }: Saved) {
+    if (!base || !step || base.length !== this.state!.cubies.length) return;
+    const from = new CubeState(this.order, base), hint = nextHint(from);
+    if (hint.done || step >= hint.tokens.length) return;
+    const now = from.clone().applyAll(hint.tokens.slice(0, step).map((x) => parseToken(x, this.order)));
+    if (JSON.stringify(now.cubies) !== JSON.stringify(this.state!.cubies)) return;
+    this.hint = hint;
+    this.step = step;
+    this.base = from;
+  }
+
   private save() {
-    const data: Saved = { order: this.order, cells: this.cells, at: this.at, solving: this.state?.cubies ?? null, steps: this.steps };
+    const data: Saved = { base: this.state ? this.base?.cubies : undefined, step: this.step, order: this.order, cells: this.cells, at: this.at, solving: this.state?.cubies ?? null, steps: this.steps };
     writeLocal("scan", data);
   }
 
@@ -202,6 +220,7 @@ export class Scan extends Store {
   private plan() {
     this.hint = nextHint(this.state!);
     this.step = 0;
+    this.base = this.state!.clone();
   }
 
   private push(token: string, duration: number) {
@@ -232,9 +251,10 @@ export class Scan extends Store {
       const last = this.past.pop()!;
       this.hint = last.hint;
       this.step = last.step;
+      this.base = last.base;
       this.steps--;
     } else if (this.active) {
-      this.past.push({ hint: this.active, step: this.step, move });
+      this.past.push({ hint: this.active, step: this.step, move, base: this.base });
       this.steps++;
       if (++this.step >= this.active.tokens.length) this.plan();
       if (this.hint?.done) this.stage?.celebrate();

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { stageAlgs, stageOf } from "../src/core/coach";
+import { ALG_4 } from "../src/core/coach4";
 import { parseAlg, tokenize } from "../src/core/notation";
 import { GUIDES } from "../src/content/guides";
 import { Guide } from "../src/stage/guide";
@@ -9,7 +10,7 @@ import { FakeStage } from "./fake-stage";
 // 音效模块一加载就要监听浏览器事件
 vi.hoisted(() => { (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {}; });
 
-const LESSONS = ["3x3/corners", "3x3/middle", "3x3/yellow-cross", "3x3/yellow-face", "3x3/top-corners", "3x3/top-edges", "2x2/first-layer", "2x2/yellow-face", "2x2/top-corners"];
+const LESSONS = ["3x3/corners", "3x3/middle", "3x3/yellow-cross", "3x3/yellow-face", "3x3/top-corners", "3x3/top-edges", "2x2/first-layer", "2x2/yellow-face", "2x2/top-corners", "4x4/centers", "4x4/edges", "4x4/reduce", "4x4/parity"];
 const STEP: Record<string, number> = { "3x3/corners": 2, "3x3/middle": 3, "3x3/yellow-cross": 4, "3x3/yellow-face": 5, "3x3/top-corners": 6, "3x3/top-edges": 7, "2x2/first-layer": 2, "2x2/yellow-face": 5, "2x2/top-corners": 6 };
 const idle = async (g: Guide) => { for (let i = 0; i < 200 && g.busy; i++) await new Promise((r) => setTimeout(r, 10)); };
 const press = (g: Guide, alg: string) => tokenize(alg).forEach((x) => g.input(x));
@@ -37,7 +38,7 @@ describe("随机练习", () => {
     expect(g.passed).toBe(true);
   });
   // 右手公式的前三步不会弄散白色十字，所以底层角块没有“做到一半”
-  it.each(LESSONS.filter((x) => STEP[x] > 2))("%s 自己做到一半再要提示，会接着往下说", (id) => {
+  it.each(LESSONS.filter((x) => STEP[x] > 2 && !x.startsWith("4x4")))("%s 自己做到一半再要提示，会接着往下说", (id) => {
     const { g, stage } = practice(id, 1);
     const alg = stageAlgs(stage)[0], first = tokenize(alg).slice(0, 3).join(" ");
     const left = g.left;
@@ -50,7 +51,7 @@ describe("随机练习", () => {
     finish(g);
   });
   // 二阶底层没有中心可参照，怎么转都算“还在拼底层”，不需要退回
-  it.each(LESSONS.filter((x) => x !== "2x2/first-layer"))("%s 乱转之后要提示，会退回到乱转之前", async (id) => {
+  it.each(LESSONS.filter((x) => x !== "2x2/first-layer" && !x.startsWith("4x4")))("%s 乱转之后要提示，会退回到乱转之前", async (id) => {
     const { g, stage } = practice(id, 1);
     press(g, "L D2 B F'");
     expect(stageOf(g.state)).toBeLessThan(stage);
@@ -63,13 +64,48 @@ describe("随机练习", () => {
   it.each(LESSONS)("%s 跟着箭头时转反了会退回来", async (id) => {
     const { g } = practice(id);
     const before = JSON.stringify(g.state.cubies), want = g.tokens[g.cursor];
-    const wrong = want.endsWith("2") ? "D" : want.endsWith("'") ? want.slice(0, -1) : `${want}'`;
+    const wrong = want.endsWith("2") ? (want.startsWith("D") ? "L" : "D") : want.endsWith("'") ? want.slice(0, -1) : `${want}'`;
     g.input(wrong);
     expect(g.message?.good).toBe(false);
     await idle(g);
     expect(JSON.stringify(g.state.cubies)).toBe(before);
     expect(g.tokens[g.cursor]).toBe(want);
     finish(g);
+  });
+  it("四阶：配棱做到一半再要提示，会接着往下说；乱转会退回", async () => {
+    const { g } = practice("4x4/edges", 1);
+    // 先照提示摆好，再自己做公式的前几步
+    g.askHint();
+    while (g.tokens[g.cursor] !== "Uw'") g.help();
+    press(g, "Uw' R U");
+    expect([g.midway, g.busy, g.tokens[g.cursor]]).toEqual([true, false, "R'"]);
+    finish(g);
+    const { g: h } = practice("4x4/edges", 1), before = JSON.stringify(h.state.cubies);
+    press(h, "Rw F Uw2 L");
+    h.askHint();
+    await idle(h);
+    expect(JSON.stringify(h.state.cubies)).toBe(before);
+    finish(h);
+  });
+  it("四阶：特殊情况的长公式做到一半，也接着往下说", () => {
+    const { g } = practice("4x4/parity");
+    g.nextRound();
+    const alg = tokenize(ALG_4.swap);
+    press(g, alg.slice(0, 3).join(" "));
+    expect([g.midway, g.done]).toEqual([true, false]);
+    g.askHint();
+    expect(g.tokens.slice(g.cursor)).toEqual(alg.slice(3));
+    finish(g);
+  });
+  it("四阶：宽层拆成两下转也算对，拆开转反了会退回", async () => {
+    const { g } = practice("4x4/centers");
+    g.go(GUIDES["4x4/centers"].findIndex((s) => s.title.startsWith("再拼黄色")));
+    g.input("R'");
+    expect(g.message?.good).toBe(false);
+    await idle(g);
+    press(g, "R 2R U U 2R' R'");
+    expect(g.done).toBe(true);
+    expect(g.state.isSolved()).toBe(true);
   });
   it("半圈可以分两下转", () => {
     const { g } = practice("3x3/top-edges", 1);

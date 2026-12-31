@@ -3,13 +3,16 @@ import { followStrict, stagesFor, stepsFor } from "../core/coach";
 import { invertMoves, parseToken } from "../core/notation";
 import { scramble } from "../core/scramble";
 import { learnHold } from "../content/practice";
-import { t } from "../i18n/t";
+import { msg, t } from "../i18n/t";
 import { sound } from "./sound";
 import type { Stage } from "./stage";
 import { Store, readLocal, writeLocal } from "./store";
 import { Tracker, explainTurn, type Plan, type Safe } from "./tracker";
 
-export type ExamOrder = 2 | 3;
+export type ExamOrder = 2 | 3 | 4;
+export const EXAM_ORDERS: ExamOrder[] = [2, 3, 4];
+/** 四阶的两种特殊情况单独记，好让人知道该回去补哪一课 */
+const PARITY = { id: "parity", name: msg("两种特殊情况"), lesson: "4x4/parity" };
 export type ExamPhase = "intro" | "running" | "done";
 interface SavedSafe { cubies: Cubie[]; moves: Move[] }
 interface Saved { phase: ExamPhase; cubies: Cubie[]; safe: SavedSafe; moves: number; helps: number[]; previous: number | null }
@@ -26,7 +29,7 @@ export class Exam extends Store {
   order: ExamOrder = 3;
   phase: ExamPhase = "intro";
   state = new CubeState(3);
-  /** 每个阶段求助了几次，对应 stagesFor(order) */
+  /** 每个阶段求助了几次，对应 rows */
   helps: number[] = [];
   moves = 0;
   /** 上一次通关的求助次数 */
@@ -45,6 +48,8 @@ export class Exam extends Store {
 
   get busy() { return this.locked; }
   get stages() { return stagesFor(this.order); }
+  /** 统计求助时的分类 */
+  get rows() { return this.order === 4 ? [...this.stages, PARITY] : this.stages; }
   /** 正在做第几个阶段；全部完成时等于阶段总数 */
   get at() {
     if (this.phase === "done") return this.stages.length;
@@ -97,13 +102,13 @@ export class Exam extends Store {
   private restore() {
     const saved = readLocal<Saved | null>(`exam-${this.order}`, null);
     const size = new CubeState(this.order).cubies.length;
-    const ok = saved?.cubies?.length === size && saved.safe?.cubies?.length === size && saved.helps?.length === this.stages.length;
+    const ok = saved?.cubies?.length === size && saved.safe?.cubies?.length === size && saved.helps?.length === this.rows.length;
     this.locked = false;
     this.plan = this.message = this.tracker = null;
     this.past = [];
     this.phase = ok ? saved.phase : "intro";
     this.state = ok ? new CubeState(this.order, saved.cubies) : learnHold(this.order);
-    this.helps = ok ? saved.helps : this.stages.map(() => 0);
+    this.helps = ok ? saved.helps : this.rows.map(() => 0);
     this.moves = ok ? saved.moves : 0;
     this.previous = ok ? saved.previous : null;
     if (ok && this.phase === "running") {
@@ -155,7 +160,7 @@ export class Exam extends Store {
 
   private begin() {
     this.locked = false;
-    this.helps = this.stages.map(() => 0);
+    this.helps = this.rows.map(() => 0);
     this.moves = 0;
     this.past = [];
     this.tracker = new Tracker(this.state);
@@ -241,9 +246,10 @@ export class Exam extends Store {
   async help() {
     if (this.phase !== "running" || this.locked || this.plan || this.stage?.busy || !this.tracker) return;
     const tracker = this.tracker;
-    this.helps = this.helps.map((n, i) => (i === this.at ? n + 1 : n));
     this.message = null;
     this.plan = tracker.plan();
+    const row = this.plan?.lesson === PARITY.lesson ? this.stages.length : this.at;
+    this.helps = this.helps.map((n, i) => (i === row ? n + 1 : n));
     if (!this.plan) {
       const { moves } = tracker.last;
       if (moves.length > FAR) {

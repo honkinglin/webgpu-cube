@@ -3,7 +3,7 @@ import {
   faceNormal, faceOf, pieceKind, type Cubie, type Vec3,
 } from "./cube";
 import { t } from "../i18n/t";
-import { nextHint, parityOf, pieceName, STAGES_4, type Hint } from "./coach";
+import { nextHint, parityOf, pieceName, remaining, STAGES_4, type Hint } from "./coach";
 import { parseAlg, parseToken, tokenize } from "./notation";
 
 /**
@@ -238,7 +238,7 @@ function edgeHint(s: CubeState, pieces: Cubie[], ids: string[]): Step {
     title: () => joins.length > 1 ? t("一次配好{a}和{b}两组棱", { a: names()[0], b: names()[1] }) : t("把两块{piece}棱配成一组", { piece: names()[0] }),
     why: () => `${tokens.length
       ? t("先只转外层，把它们摆到前面的左右两侧，再做配对公式。")
-      : t("它们已经在前面的左右两侧，直接做配对公式。")}${t("Uw' 把两块推到一起，中间一段把这组翻面保护好，Uw 把中心转回来。还差 {n} 组。", { n: left })}`,
+      : t("它们已经在前面的左右两侧，直接做配对公式。")}${t("Uw' 让上下错开，中间一段把右前方这组翻个面，最后 Uw 转回来，同色的就并到一起。还差 {n} 组。", { n: left })}`,
     tokens: [...tokens, ...tokenize(ALG_4.pair)],
     focus: joins.flat().map((i) => pieces[i].home),
   };
@@ -269,9 +269,32 @@ const grow = (home: Vec3) => solved.cubies.filter((q) => pieceKind(N, q.home) > 
 
 const INNER = ["Uw", "Rw", "Fw", "Lw", "Dw", "Bw", "2R", "2U", "2F", "2L", "2D", "2B"].flatMap((x) => [1, 3, 2].map((k) => TURN(x, k)));
 
+const centerColors = (s: CubeState) => at(s, CENTER).map((q) => s.stickers(q)[0].color);
+
+/**
+ * 做到第几步，对应 STAGES_4 的下标，全部复原时是 10。
+ * 只差把内层转回来时算中心没拼好：学习者眼里那一步还没做完。
+ */
+export function stage4(s: CubeState): number {
+  if (!centersDone(centerColors(s))) return 0;
+  const h = hint4(s);
+  return h.done ? STAGES_4.length : h.stage;
+}
+
+/** 还差几个中心、几组棱，之后和三阶一样。遇到四阶特有的两种局面时是 -1 */
+export function left4(s: CubeState, stage: number): number {
+  if (stage === 0) {
+    const colors = centerColors(s);
+    return 6 - Math.max(...SCHEMES.map((g) => g.filter((c, f) => count(colors, f, c) === 4).length));
+  }
+  if (stage === 1) return 12 - paired(edgeIds(s, at(s, WING)));
+  const three = asThree(s);
+  return parityOf(three) ? -1 : remaining(three, stage - 2);
+}
+
 export function hint4(s: CubeState): Hint {
   if (s.isSolved()) return { done: true };
-  const colors = at(s, CENTER).map((q) => s.stickers(q)[0].color);
+  const colors = centerColors(s);
   const pieces = at(s, WING), ids = edgeIds(s, pieces);
   if (!centersDone(colors)) {
     // 公式做到一半时中心是散的，只差把内层转回来

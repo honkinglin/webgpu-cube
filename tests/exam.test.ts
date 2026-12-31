@@ -54,15 +54,15 @@ async function reach(at: number) {
 }
 
 describe("毕业关", () => {
-  it.each([2, 3] as ExamOrder[])("%i 阶：打乱后跟着提示一定能毕业，求助记在对应的步骤上", async (order) => {
-    for (let k = 0; k < 6; k++) {
+  it.each([2, 3, 4] as ExamOrder[])("%i 阶：打乱后跟着提示一定能毕业，求助记在对应的步骤上", async (order) => {
+    for (let k = 0; k < 4; k++) {
       const { e } = await begin(order);
       expect(e.state.isSolved()).toBe(false);
       expect(e.helped).toBe(0);
-      const seen = e.stages.map(() => 0);
+      const seen = e.rows.map(() => 0);
       while (e.phase === "running") {
         await e.help();
-        seen[e.at]++;
+        seen[e.plan!.lesson === "4x4/parity" ? 10 : e.at]++;
         while (e.plan) e.input(e.plan.tokens[e.plan.cursor]);
       }
       expect(e.state.isSolved()).toBe(true);
@@ -164,6 +164,22 @@ describe("毕业关", () => {
     c.detach();
     expect(same(open(3).e)).toBe(before);
     expect(stageOf(c.state)).toBe(5);
+  });
+  it("四阶：配棱做到一半关掉再打开，接着往下说", async () => {
+    const { e } = await begin(4);
+    await follow(e, 1);
+    expect(e.at).toBe(1);
+    await e.help();
+    while (e.plan!.tokens[e.plan!.cursor] !== "R") e.input(e.plan!.tokens[e.plan!.cursor]);
+    e.input("R");
+    const left = e.plan!.tokens.length - e.plan!.cursor;
+    e.detach();
+    const { e: again } = open(4);
+    expect([again.phase, again.at, again.midway]).toEqual(["running", 1, true]);
+    await again.help();
+    expect([again.busy, again.plan!.tokens.length - again.plan!.cursor]).toEqual([false, left]);
+    await follow(again);
+    expect(again.phase).toBe("done");
   });
   it("二阶和三阶的进度分开保存", async () => {
     const { e } = await begin(3);

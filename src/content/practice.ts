@@ -1,20 +1,36 @@
 import { CubeState, F, R, U, WHITE, pieceKind, type Cubie } from "../core/cube";
 import { nextHint, remaining, stepsFor } from "../core/coach";
-import { parseAlg } from "../core/notation";
+import { ALG_4 } from "../core/coach4";
+import { moveToToken, parseAlg } from "../core/notation";
 import { scramble } from "../core/scramble";
 
 /** 学习时统一的拿法：黄上、白下、绿前、橙右 */
 export const learnHold = (n = 3) => new CubeState(n).applyAll(parseAlg("z2", n));
 
+/** 四阶出题的起点。直接打乱要从头拼起，太慢，所以只打乱这一步要练的部分 */
+function start4(stage: number, parity: boolean, random: () => number): CubeState {
+  const s = learnHold(4), run = (alg: string) => s.applyAll(parseAlg(alg, 4));
+  /** 只转外层，中心和棱组都不会散 */
+  const outer = (count: number) => scramble(3, random).slice(0, count).map((m) => moveToToken(m, 3)).filter((x) => /^[RLUDFB]/.test(x)).join(" ");
+  if (stage === 0) return s.applyAll(scramble(4, random));
+  if (stage === 1) for (let i = 0; i < 16; i++) run(`${outer(3)} ${ALG_4.pair}`);
+  else {
+    if (parity) run(stage === 6 ? ALG_4.flip : ALG_4.swap);
+    run(outer(99));
+  }
+  return s;
+}
+
 /** 随机打乱后由教练拼到第 stage 步（三阶的编号），留下 left 块给学习者完成 */
-export function practiceState(stage: number, left: number, random: () => number = Math.random, n = 3): CubeState {
+export function practiceState(stage: number, left: number, random: () => number = Math.random, n = 3, parity = false): CubeState {
   for (let attempt = 0; attempt < 500; attempt++) {
-    const s = learnHold(n).applyAll(scramble(n, random));
+    const s = n === 4 ? start4(stage, parity, random) : learnHold(n).applyAll(scramble(n, random));
     for (let i = 0; i < 40; i++) {
       const h = nextHint(s, stage === 0);
       if (h.done || stepsFor(n)[h.stage] > stage) break;
+      if (n === 4) { if (h.stage === stage && (parity ? h.lesson : remaining(s, stage) === left)) return s; }
       // 二阶要先有一个白角朝下当基准，才轮到学习者
-      if (stepsFor(n)[h.stage] === stage && !/^[xz]/.test(h.tokens[0]) && remaining(s, stage) === left) return s;
+      else if (stepsFor(n)[h.stage] === stage && !/^[xz]/.test(h.tokens[0]) && remaining(s, stage) === left) return s;
       s.applyAll(parseAlg(h.tokens.join(" "), n));
     }
   }

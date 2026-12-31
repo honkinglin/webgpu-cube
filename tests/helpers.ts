@@ -1,12 +1,13 @@
 import { expect } from "vitest";
 import { demoStart } from "../src/content/demo";
-import { GUIDES } from "../src/content/guides";
+import { GUIDES, guideOrder } from "../src/content/guides";
+import { cellPos } from "../src/core/facelets";
 
 export const F = 4;
 const R = 0, U = 2, GREEN = 4, ORANGE = 1, WHITE = 2, YELLOW = 3;
 const at = (id: string, title: string) => {
   const s = GUIDES[id].find((x) => x.title.startsWith(title))!;
-  return demoStart({ order: id.startsWith("2x2") ? 2 : 3, ...s.demo });
+  return demoStart({ order: guideOrder(id), ...s.demo });
 };
 
 /** 逐条核对正文里写死的颜色和方位 */
@@ -132,4 +133,52 @@ export function CUBE2_CHECK() {
   expect(eyes("眼睛在右面")).toEqual([false, true, false, false]);
   expect(eyes("哪一面都没有眼睛")).toEqual([false, false, false, false]);
   expect(eyes("最后，把顶层转正")).toEqual([true, true, true, true]);
+}
+
+/** 四阶四课 */
+export function CUBE4_CHECK() {
+  type P = [number, number, number];
+  const L = 1, D = 3, B = 5, RED = 0, BLUE = 5;
+  const mid = (id: string, t: string, f: number) => { const c = at(id, t); return [5, 6, 9, 10].map((i) => c.colorAt(cellPos(4, f, i), f)); };
+  const C = (t: string, f: number) => mid("4x4/centers", t, f);
+  // 每面中间四格：左上、右上、左下、右下
+  expect(C("先拼白色", U)).toEqual([WHITE, BLUE, WHITE, BLUE]);
+  expect(C("先拼白色", F)).toEqual([GREEN, WHITE, GREEN, WHITE]);
+  expect(C("白色横着", F)).toEqual([WHITE, WHITE, GREEN, GREEN]);
+  for (const t of ["再拼黄色", "不看箭头"]) {
+    expect(C(t, F)).toEqual([GREEN, YELLOW, GREEN, YELLOW]);
+    expect(C(t, D)).toEqual([WHITE, WHITE, WHITE, WHITE]);
+  }
+  expect(C("只差一块", U).filter((c) => c === YELLOW).length).toBe(3);
+  expect(C("只差一块", F)).toEqual([GREEN, GREEN, GREEN, YELLOW]);
+  const all = (c: number) => [c, c, c, c];
+  expect([U, D, F, L, R].map((f) => C("记住颜色的顺序", f))).toEqual([RED, ORANGE, GREEN, WHITE, YELLOW].map(all));
+  expect([C("顶面该拼什么颜色", F), C("顶面该拼什么颜色", L)]).toEqual([all(GREEN), all(WHITE)]);
+  expect(C("顶面该拼什么颜色", U).sort()).toEqual([RED, RED, BLUE, BLUE]);
+  expect(C("要的颜色在底面", D).filter((c) => c === RED).length).toBe(2);
+
+  const same = (t: string, a: P, b: P) => {
+    const c = at("4x4/edges", t), of = (p: P) => c.stickers(c.cubies.find((q) => String(q.pos) === String(p))!).map((x) => x.color).sort().join();
+    return of(a) === of(b);
+  };
+  const low: P = [0, 1, 3];
+  for (const t of ["找到颜色相同", "连起来", "不看箭头"]) expect(same(t, low, [3, 1, 3]), t).toBe(true);
+  expect(same("不在前面", low, [3, 2, 0])).toBe(true);
+  expect(same("高度不一样", low, [3, 2, 3])).toBe(true);
+  const found = at("4x4/edges", "找到颜色相同");
+  expect([found.colorAt(low, F), found.colorAt(low, L)]).toEqual([GREEN, RED]);
+
+  const ups = (id: string, t: string) => { const c = at(id, t); return ([[[1, 3, 0], [2, 3, 0]], [[3, 3, 1], [3, 3, 2]], [[1, 3, 3], [2, 3, 3]], [[0, 3, 1], [0, 3, 2]]] as P[][]).map((g) => g.filter((p) => c.colorAt(p, U) === YELLOW).length / 2).join(""); };
+  expect(ups("4x4/reduce", "有时会冒出")).toBe("1101");
+  expect(ups("4x4/parity", "第一种")).toBe("1101");
+  expect(ups("4x4/parity", "这是特殊情况吗").replace(/0/g, "")).toBe("1");
+  expect(ups("4x4/reduce", "黄色十字")).toBe("0101");
+  const mr = at("4x4/reduce", "中间一层");
+  expect([mr.colorAt([1, 3, 3], F), mr.colorAt([1, 3, 3], U)]).toEqual([GREEN, ORANGE]);
+  const petal = at("4x4/reduce", "白色十字");
+  expect([petal.colorAt([3, 3, 1], U), petal.colorAt([3, 3, 1], R)]).toEqual([WHITE, GREEN]);
+  for (const t of ["第二种", "对调前后"]) {
+    const c = at("4x4/parity", t);
+    expect([c.colorAt([1, 3, 3], F), c.colorAt([1, 3, 0], B), c.colorAt([0, 3, 1], L)]).toEqual([BLUE, GREEN, RED]);
+  }
 }

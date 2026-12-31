@@ -1,4 +1,5 @@
 import { ALG } from "../core/coach";
+import { ALG_4 } from "../core/coach4";
 import { invertAlg } from "../core/notation";
 import type { Vec3 } from "../core/cube";
 import type { Demo } from "./courses";
@@ -33,7 +34,7 @@ export type Round =
   /** 接着上一轮的魔方，不看箭头做 times 遍 */
   | { type: "repeat"; alg: string; times: number }
   /** 随机局面：把教练的第 stage 阶段做完，开始时还差 left 块 */
-  | { type: "solve"; stage: number; left: number };
+  | { type: "solve"; stage: number; left: number; /** 出四阶才有的特殊情况 */ parity?: boolean };
 
 const solved = { alg: "", fromSolved: true };
 const FLOWER = "F2 R2 B2 L2";
@@ -302,4 +303,106 @@ const CUBE2: Record<string, GuideStep[]> = {
   ],
 };
 
-export const GUIDES: Record<string, GuideStep[]> = { ...BASICS_AND_3, ...CUBE2 };
+const { pair: PAIR, flip: FLIP } = ALG_4;
+/** 公式做完顶层会差半圈，补一下才是只对调前后两组 */
+const SWAP = `${ALG_4.swap} U2`;
+/** 把右前方这组棱翻个面，只用外层 */
+const TURN_OVER = "R U R' F R' F' R";
+/** 白色在左、黄色在右，剩下四面都能转到眼前 */
+const SIDE = "z2 z";
+const BAR = ["右边两层往上，送上去", "顶面转半圈，换成另一条", "右边两层往下，收回来"];
+const PAIR_NOTES = ["上面两层往右，错开", "右层往上", "顶层往左", "右层往下", "前层顺时针", "右层往下", "前层逆时针", "右层往上", "上面两层往左，转回来"];
+const FLIP_NOTES = [
+  "右边两层往上", "顶层转半圈", "整个魔方往上翻，点下面的 x 键", "右边两层往上", "顶层转半圈", "右边两层往上", "顶层转半圈",
+  "右边两层往下", "顶层转半圈", "换左边：左边两层往下", "顶层转半圈", "右边两层往下", "顶层转半圈",
+  "右边两层往上", "顶层转半圈", "右边两层往下", "顶层转半圈", "右边两层往下，收尾",
+];
+const SWAP_NOTES = ["右数第二层转半圈", "顶层转半圈", "右数第二层转半圈", "上面两层转半圈", "右数第二层转半圈", "上面两层转半圈", "把顶层转正"];
+const flipPart = (from: number, to: number) => FLIP.split(" ").slice(from, to).join(" ");
+
+const CUBE4: Record<string, GuideStep[]> = {
+  "4x4/centers": [
+    { kind: "show", title: "四阶的中心会跑", text: "三阶的中心是一块，永远不动。四阶每面中间有四小块，里面的层一转，它们就散了。", demo: { alg: "Rw U2 Rw' F Rw2", mask: "centers", fromSolved: true } },
+    { kind: "tap", title: "点一点：四阶的中心块", text: "中间那 2×2 里的每一小块，都是中心块。点任意一个。", demo: { alg: "", fromSolved: true, base: "Rw U F Rw' D" }, target: { kind: 1 }, done: "对，它只有一种颜色。每面四块，一共 24 块。" },
+    { kind: "turn", title: "新记号：`Rw`，两层一起转", text: "`Rw` 是右边外面两层一起转。按键已经帮你切到“外两层”，点 `Rw`，再点 `Rw'` 转回来。", demo: { alg: "Rw Rw'", fromSolved: true }, notes: ["右边两层往上", "右边两层往下"], done: "用手拖也行：两层一层一层地转，结果一样。" },
+    { kind: "quiz", title: "`Rw` 带动了哪几层？", text: "选一个，魔方会转给你看。", demo: { alg: "Rw", fromSolved: true }, options: [
+      { text: "只有最右边一层", alg: "R", why: "这是 `R`。不带 w 的字母，只转最外面一层。" },
+      { text: "右边两层", alg: "Rw", why: "对。看到 w 就是外面两层一起转。" },
+    ], answer: 1 },
+    { kind: "turn", title: "先拼白色：把一条送上去", text: "顶面已经有一条白色，前面右边还有一条。`Rw` 把它送上去，白色中心就齐了。", demo: { alg: "Rw", hold: "", mask: "centers" }, focus: [[2, 1, 3], [2, 2, 3]], notes: ["右边两层往上"], done: "第一个中心随便转，没有要保护的东西。" },
+    { kind: "turn", title: "白色横着：先把它竖起来", text: "这条白色横在前面上边。先转前层，让它竖到右边，再送上去。", demo: { alg: "F Rw", hold: "", mask: "centers" }, focus: [[1, 2, 3], [2, 2, 3]], notes: ["前层顺时针，竖起来", "右边两层往上"], done: "先凑成一条，竖到右边，再往上送。" },
+    { kind: "turn", title: "再拼黄色：送上去、转开、收回来", text: "白色已经翻到底面。只做 `Rw` 会把白色弄散，所以送上去以后，还要收回来。", demo: { alg: "Rw U2 Rw'", mask: "centers" }, focus: [[2, 1, 3], [2, 2, 3]], notes: BAR, done: "黄色齐了，底面的白色也还在。拼中心就靠这三步。" },
+    { kind: "turn", title: "只差一块：顶面只转一格", text: "这次顶面只差一块。把 `U2` 换成 `U`，就只换过去一块。", demo: { alg: "Rw U Rw'", mask: "centers" }, focus: [[2, 1, 3]], notes: ["右边两层往上，送上去", "顶面只转一格", "右边两层往下，收回来"], done: "一条用 `U2`，一块用 `U` 或 `U'`。" },
+    { kind: "turn", title: "白和黄，放到左右两边", text: "上下两面拼好了。把整个魔方侧过来，剩下四面就都能转到眼前。", demo: { alg: "z", mask: "centers" }, notes: ["整个魔方一起转，点下面的 z 键"], done: "以后拼的四面，都用同一招。" },
+    { kind: "show", title: "记住颜色的顺序", text: "四阶没有固定的中心，颜色要自己记：白对黄，红对橙，蓝对绿。白左绿前时，红在上，橙在下。", demo: { alg: "x x x x", hold: SIDE, mask: "centers", fromSolved: true } },
+    { kind: "quiz", title: "顶面该拼什么颜色？", text: "白色在左，绿色在前。顶面现在一半红、一半蓝。", demo: { alg: "", hold: SIDE, base: "x' Rw U2 Rw' x", mask: "centers" }, options: [
+      { text: "红色", why: "对。拼每一面之前都核对一下，放反了到最后才会发现。" },
+      { text: "蓝色", why: "蓝色和绿色相对。绿色在前，蓝色就该在后面。" },
+    ], answer: 0 },
+    { kind: "turn", title: "要的颜色在底面：用 `Rw2`", text: "顶面缺的那条红色在底面。送上去和收回来都转半圈，其他一样。", demo: { alg: "Rw2 U2 Rw2", hold: SIDE, mask: "centers" }, notes: ["右边两层转半圈，送上去", "顶面转半圈，换成另一条", "右边两层转半圈，收回来"], done: "从前面送用 `Rw`，从底面送用 `Rw2`。" },
+    { kind: "turn", title: "不看箭头，换一条", text: "送上去、转开、收回来。先点“外两层”，才找得到 `Rw`。", demo: { alg: "Rw U2 Rw'", mask: "centers" }, focus: [[2, 1, 3], [2, 2, 3]], arrows: false, done: "记住了。六个中心都靠这一招。" },
+    { kind: "practice", title: "自己拼三次中心", text: "", demo: solved, rounds: [{ type: "solve", stage: 0, left: 2 }, { type: "solve", stage: 0, left: 4 }, { type: "solve", stage: 0, left: 6 }] },
+  ],
+
+  "4x4/edges": [
+    { kind: "show", title: "目标：棱两两配成一组", text: "四阶每条边上有两块棱。把颜色相同的两块并到一起，12 组都配好，就和三阶的棱一样了。", demo: { alg: "", mask: "centersEdges" } },
+    { kind: "show", title: "外层随便转，中心不会散", text: "看，只转最外面一层，六个中心都还是整块的。要动里面的层，动完必须转回来。", demo: { alg: "R U F' L2 D B", mask: "centers", fromSolved: true } },
+    { kind: "show", title: "找到颜色相同的两块", text: "正在闪的两块颜色一样，都是绿和红。一块在左前，一块在右前，高度也一样。", demo: { alg: "", base: undo(PAIR), mask: "centersEdges" }, focus: [[0, 1, 3], [3, 1, 3]] },
+    { kind: "turn", title: "第一段：`Uw'`，错开", text: "`Uw'` 是上面两层一起往右转。中心会暂时错开，最后再转回来。", demo: { alg: "Uw'", base: undo(`${TURN_OVER} Uw`), mask: "centersEdges" }, notes: PAIR_NOTES.slice(0, 1), done: "中心错开了，这是正常的。" },
+    { kind: "turn", title: "第二段：把右前方这组翻个面", text: "这七步只转外层，作用就是把右前方这组棱翻个面。", demo: { alg: TURN_OVER, base: undo("Uw"), mask: "centersEdges" }, notes: PAIR_NOTES.slice(1, 8), done: "翻好了，就差最后一步。" },
+    { kind: "turn", title: "第三段：`Uw`，转回来", text: "上面两层转回来，中心恢复，同色的两块也并到了一起。", demo: { alg: "Uw", mask: "centersEdges" }, notes: PAIR_NOTES.slice(8), done: "左右两边都配好了。" },
+    { kind: "turn", title: "连起来做一遍", text: "记法：错开，翻面，转回来。", demo: { alg: PAIR, mask: "centersEdges" }, focus: [[0, 1, 3], [3, 1, 3]], notes: PAIR_NOTES, done: "一共九步，配棱只用这一条公式。" },
+    { kind: "quiz", title: "能直接转回来吗？", text: "刚做完 `Uw'`，中心还错开着。接下来呢？", demo: { alg: `${TURN_OVER} Uw`, mask: "centersEdges" }, options: [
+      { text: "直接 `Uw` 转回来", alg: "Uw", why: "这样只是回到原来的样子，等于什么都没做。" },
+      { text: "先把右前方这组翻面，再 `Uw`", alg: `${TURN_OVER} Uw`, why: "对。翻过面再转回来，同色的才会碰到一起。" },
+    ], answer: 1 },
+    { kind: "turn", title: "不在前面：用外层带过来", text: "一块在左前，和它同色的另一块在右后方。`R2` 把它带到前面，再做公式。", demo: { alg: `R2 ${PAIR}`, mask: "centersEdges" }, focus: [[0, 1, 3], [3, 2, 0]], notes: ["把另一块带到右前方", ...PAIR_NOTES], done: "只要转的是外层，怎么摆都不会弄坏中心。" },
+    { kind: "quiz", title: "高度不一样，怎么办？", text: "正在闪的两块同色，但左边的在下，右边的在上。", demo: { alg: `${TURN_OVER} ${PAIR}`, mask: "centersEdges" }, focus: [[0, 1, 3], [3, 2, 3]], options: [
+      { text: "直接做公式", alg: PAIR, why: "高度不一样，做完还是碰不到一起。" },
+      { text: "先把右边这组翻个面，再做公式", alg: `${TURN_OVER} ${PAIR}`, why: "对。翻面以后高度就一样了，用的还是中间那七步。" },
+    ], answer: 1 },
+    { kind: "turn", title: "不看箭头，配一次", text: "错开，翻面，转回来。忘了就点“给我提示”。", demo: { alg: PAIR, mask: "centersEdges" }, focus: [[0, 1, 3], [3, 1, 3]], arrows: false, done: "记住了。接下来就是重复，直到 12 组全配好。" },
+    { kind: "practice", title: "自己配三次棱", text: "", demo: solved, rounds: [{ type: "solve", stage: 1, left: 2 }, { type: "solve", stage: 1, left: 3 }, { type: "solve", stage: 1, left: 5 }] },
+  ],
+
+  "4x4/reduce": [
+    { kind: "show", title: "现在，它就是一颗三阶", text: "中间四块看成一个中心，配好的两块看成一个棱。从现在起，只转最外面一层。", demo: { alg: "R U F' L2 D B'", fromSolved: true } },
+    { kind: "quiz", title: "右手公式的第一步，转哪几层？", text: "要做的是 `R`，不是 `Rw`。", demo: { alg: "R", base: undo("R") }, options: [
+      { text: "右边两层", alg: "Rw", why: "里面的层一动，拼好的中心和棱又散了。" },
+      { text: "只转最右边一层", alg: "R", why: "对。三阶的公式照搬过来，都只转最外面一层。" },
+    ], answer: 1 },
+    { kind: "turn", title: "小花：花瓣是两块一组", text: "和三阶一样，白色在右边就往上推，两块会一起上去。", demo: { alg: "R", base: FLOWER, mask: "whiteEdges" }, focus: [[3, 1, 3], [3, 2, 3]], notes: ["右层往上"], done: "一组棱就当一块用。" },
+    { kind: "turn", title: "白色十字：对颜色，转半圈", text: "右边这片花瓣，侧面是绿色。先带到绿色中心上面，再转半圈。", demo: { alg: "U F2", mask: "whiteEdges" }, focus: [[3, 3, 1], [3, 3, 2]], notes: ["让绿色去找绿色", "对上了，转半圈"], done: "做法和三阶一模一样。" },
+    { kind: "turn", title: "底层的角：右手公式", text: "角块在家的正上方，做一遍右手公式放进去。", demo: { alg: T, mask: "firstLayer" }, focus: [[3, 3, 3]], notes: ["上", "左", "下", "右"], done: "角块和三阶的完全一样。" },
+    { kind: "turn", title: "中间一层：往右插", text: "这组棱朝前是绿色，朝上是橙色，橙色在右边，所以往右插。", demo: { alg: MR, mask: "twoLayers" }, focus: [[1, 3, 3], [2, 3, 3]], notes: MR_NOTES, done: "两块一起插进去了。" },
+    { kind: "turn", title: "黄色十字：还是那条公式", text: "黄色的一字横着放好，做一遍。", demo: { alg: YC, mask: "yellowEdges" }, notes: YC_NOTES, done: "十字出来了。后面三步也照三阶来。" },
+    { kind: "show", title: "有时会冒出三阶没有的样子", text: "比如这样：三组黄棱朝上，一组没有。这不是你拧错了，下一课专门讲怎么办。", demo: { alg: "", base: undo(FLIP), mask: "yellowEdges" } },
+    { kind: "practice", title: "在四阶上拼三步", text: "", demo: solved, rounds: [{ type: "solve", stage: 3, left: 3 }, { type: "solve", stage: 5, left: 2 }, { type: "solve", stage: 7, left: 1 }] },
+  ],
+
+  "4x4/parity": [
+    { kind: "show", title: "两种只有四阶才有的情况", text: "四阶里面的层能单独转，所以会出现三阶上不可能的样子。每种大约一半的机会碰到，不是你拧错了。", demo: { alg: "", base: undo(FLIP) } },
+    { kind: "show", title: "第一种：黄棱朝上的组数不对", text: "拼黄色十字时，数一数朝上的黄棱。三阶只会是 0、2、4 组，这里却有 3 组。", demo: { alg: "", base: undo(FLIP), mask: "yellowEdges" }, focus: [[1, 3, 3], [2, 3, 3]] },
+    { kind: "quiz", title: "这是特殊情况吗？", text: "数一数顶面，朝上的黄棱有几组。", demo: { alg: "", base: undo(`${FLIP} U ${YC}`), mask: "yellowEdges" }, options: [
+      { text: "是，组数是单数", why: "对。1 组或 3 组，都要先做这一课的长公式。" },
+      { text: "不是，直接做十字公式", why: "再数一数。朝上的是 1 组或 3 组时，十字公式怎么做都拼不出十字。" },
+    ], answer: 0 },
+    { kind: "turn", title: "长公式第一段：都往上", text: "它很长，但有规律：每转一次里面的层，就接一个 `U2`。这一段都往上。", demo: { alg: flipPart(0, 7), base: undo(flipPart(7, 18)) }, notes: FLIP_NOTES.slice(0, 7), done: "记法：上，翻，上，上。每次后面都有半圈。" },
+    { kind: "turn", title: "第二段：都往下，中间换左边", text: "右边往下，左边往下，右边再往下，每次都接 `U2`。`Lw` 是左边两层。", demo: { alg: flipPart(7, 13), base: undo(flipPart(13, 18)) }, notes: FLIP_NOTES.slice(7, 13), done: "记法：右下，左下，右下。" },
+    { kind: "turn", title: "第三段：上，下，下", text: "上，下，再下，就结束了。最后一步后面没有 `U2`。", demo: { alg: flipPart(13, 18) }, notes: FLIP_NOTES.slice(13), done: "前面那组棱翻过来了，中心和其他棱都没坏。" },
+    { kind: "turn", title: "连起来做一遍", text: "一共 18 步。别急，跟着箭头，每次 `U2` 都别漏。", demo: { alg: FLIP }, notes: FLIP_NOTES, done: "做完就恢复正常，接着用十字公式拼就行。" },
+    { kind: "show", title: "第二种：最后剩两组棱要对调", text: "别的都好了，只有前后两组棱互相站错。三阶上不会只剩两组。", demo: { alg: "", base: undo(SWAP) }, focus: [[1, 3, 3], [2, 3, 3], [1, 3, 0], [2, 3, 0]] },
+    { kind: "turn", title: "新记号：`2R2`", text: "`2R` 只转从右数第二层，最右边那层不动。后面再加 2，就是转半圈。", demo: { alg: "2R2 2R2", fromSolved: true }, notes: ["右数第二层转半圈", "再转半圈，回到原样"], done: "前面的数字是第几层，后面的数字是转几下。" },
+    { kind: "turn", title: "对调前后两组棱", text: "六步公式，每一步都是半圈，朝哪边转都一样。做完把顶层转正。", demo: { alg: SWAP }, notes: SWAP_NOTES, done: "对调好了，四阶复原。" },
+    { kind: "quiz", title: "这时候该用哪条公式？", text: "只剩前后两组棱要对调。", demo: { alg: SWAP }, options: [
+      { text: "三阶最后一课的换棱公式", alg: TE, why: "它一次轮换三组棱，两组对调怎么做都换不好。" },
+      { text: "刚学的六步公式", alg: SWAP, why: "对。只剩两组要换，就用它。" },
+    ], answer: 1 },
+    { kind: "turn", title: "不看箭头，做一遍", text: "二层、顶层、二层，上两层、二层、上两层，全是半圈。最后转正顶层。", demo: { alg: SWAP }, arrows: false, done: "记住了。四阶要背的新公式，到这里就全了。" },
+    { kind: "practice", title: "亲手解决三次", text: "", demo: solved, rounds: [{ type: "solve", stage: 6, left: -1, parity: true }, { type: "solve", stage: 9, left: -1, parity: true }, { type: "solve", stage: 6, left: -1, parity: true }] },
+  ],
+};
+
+export const GUIDES: Record<string, GuideStep[]> = { ...BASICS_AND_3, ...CUBE2, ...CUBE4 };
+/** 这一课用几阶的魔方 */
+export const guideOrder = (id: string) => (id.startsWith("2x2") ? 2 : id.startsWith("4x4") ? 4 : 3);

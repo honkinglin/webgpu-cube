@@ -3,7 +3,7 @@ import {
   isRotation, pieceKind, rotateFace, type Cubie, type Move, type Vec3,
 } from "./cube";
 import { msg, t } from "../i18n/t";
-import { hint4 } from "./coach4";
+import { ALG_4, hint4, left4, stage4 } from "./coach4";
 import { moveToToken, parseAlg, parseToken, tokenize } from "./notation";
 
 /**
@@ -317,10 +317,13 @@ export function parityOf(s: CubeState): "flip" | "swap" | null {
 
 /** 二阶的三个阶段，对应三阶的哪几步。做法相同，跟转课和毕业关统一用三阶的编号 */
 const STEPS_2 = [2, 5, 6];
-export const stepsFor = (n: number) => (n === 2 ? STEPS_2 : STAGES_3.map((_, i) => i));
+export const stepsFor = (n: number) => (n === 2 ? STEPS_2 : stagesFor(n).map((_, i) => i));
+/** 四阶前面多了中心和棱两步，之后的编号比三阶大 2 */
+export const baseStep = (n: number) => (n === 4 ? 2 : 0);
 
-/** 当前做到第几步，用三阶的阶段编号；全部复原时返回 8 */
+/** 当前做到第几步。二阶用三阶的编号，四阶用自己的；全部复原时比最后一步大 1 */
 export function stageOf(s: CubeState, fullFlower = false): number {
+  if (s.n === 4) return stage4(s);
   const h = nextHint(s, fullFlower);
   return h.done ? STAGES_3.length : stepsFor(s.n)[h.stage];
 }
@@ -333,14 +336,17 @@ const TOP_STAGES: Record<number, { alg: string; goal: (c: Ctx) => boolean }> = {
   7: { alg: ALG.edges, goal: upToAuf(allSolved) },
 };
 /** 每一步会用到的公式 */
-export const stageAlgs = (stage: number): string[] =>
-  stage === 2 ? [ALG.trigger] : stage === 3 ? [ALG.midRight, ALG.midLeft] : TOP_STAGES[stage] ? [TOP_STAGES[stage].alg] : [];
+export const stageAlgs = (stage: number, n = 3): string[] =>
+  n === 4 ? (stage === 0 ? [] : stage === 1 ? [ALG_4.pair] : [...stageAlgs(stage - 2), ...(stage === 6 ? [ALG_4.flip] : stage === 9 ? [ALG_4.swap] : [])])
+  : stage === 2 ? [ALG.trigger] : stage === 3 ? [ALG.midRight, ALG.midLeft] : TOP_STAGES[stage] ? [TOP_STAGES[stage].alg] : [];
 
 /**
  * 某一步还差多少：前四个阶段是没放好的块数（小花要求四瓣都朝上），
  * 之后的阶段是公式还要做几遍。公式做到一半时没有意义，要用做之前的状态来算。
+ * 四阶先数中心和棱组，遇到特有的两种局面时返回 -1。
  */
 export function remaining(s: CubeState, stage: number): number {
+  if (s.n === 4) return left4(s, stage);
   const { ctx } = orient(s);
   const top = TOP_STAGES[stage];
   if (top) return top.goal(ctx) ? 0 : repeatAlg(ctx, top.alg, top.goal).times;
@@ -368,7 +374,7 @@ export function follow(tokens: string[], cursor: number, move: Move, n: number):
  * 四阶以上：同一方向上的几层互不影响，先转哪层都算对；
  * 宽层也可以拆开，比如 Rw 先转 R 再转 2R，拖动魔方时只能这样转。
  */
-function followWide(tokens: string[], cursor: number, move: Move, n: number) {
+function followWide(tokens: string[], cursor: number, move: Move, n: number, strict = false) {
   for (let i = cursor; i < tokens.length; i++) {
     const want = parseToken(tokens[i], n);
     if (want.axis !== move.axis) return null;
@@ -378,6 +384,7 @@ function followWide(tokens: string[], cursor: number, move: Move, n: number) {
       continue;
     }
     const rest = (((want.turns - move.turns) % 4) + 4) % 4;
+    if (strict && rest && Math.abs(want.turns) !== 2) return null;
     const others = [...tokens.slice(cursor, i), ...tokens.slice(i + 1)];
     const token = (m: Move) => moveToToken(m, n);
     if (whole) return rest
@@ -395,6 +402,7 @@ function followWide(tokens: string[], cursor: number, move: Move, n: number) {
 
 /** 同 follow，但只有半圈可以分两下转；90° 的转反了算转错 */
 export function followStrict(tokens: string[], cursor: number, move: Move, n: number) {
+  if (n > 3) return followWide(tokens, cursor, move, n, true);
   const next = follow(tokens, cursor, move, n);
   return next && next.cursor === cursor && Math.abs(parseToken(tokens[cursor], n).turns) !== 2 ? null : next;
 }

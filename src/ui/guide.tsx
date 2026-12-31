@@ -21,7 +21,7 @@ export function GuideDeck({ guide }: { guide: Guide }) {
       {tokens.length > 0 && (
         <div class="guide-tokens">
           <Tokens tokens={tokens} index={guide.cursor} />
-          {s.kind !== "show" && token && !guide.done && <p class="now-text"><b>{token}</b> {(s.kind === "turn" && s.notes && t(s.notes[guide.cursor])) || describeToken(token)}</p>}
+          {s.kind !== "show" && token && !guide.done && <p class="now-text"><b>{token}</b> {(s.kind === "turn" && s.notes?.length === tokens.length && t(s.notes[guide.cursor])) || describeToken(token)}</p>}
         </div>
       )}
       {guide.turning && <Keypad session={guide} />}
@@ -29,8 +29,10 @@ export function GuideDeck({ guide }: { guide: Guide }) {
   );
 }
 
-const leftText = (stage: number, n: number) =>
-  stage < 4 ? t("还差 {n} 块。", { n }) : n ? t("公式还要做 {n} 遍。", { n }) : t("只差把顶层转正。");
+const leftText = (stage: number, n: number, order: number): string =>
+  n < 0 ? t("这次有四阶才会遇到的情况，先认一认是哪一种。")
+  : order === 4 ? (stage === 0 ? t("还差 {n} 个中心。", { n }) : stage === 1 ? t("还差 {n} 组棱。", { n }) : leftText(stage - 2, n, 3))
+  : stage < 4 ? t("还差 {n} 块。", { n }) : n ? t("公式还要做 {n} 遍。", { n }) : t("只差把顶层转正。");
 
 const doneLabel = (id: string) => ALL_LESSONS.findIndex((l) => l.lesson.id === id);
 
@@ -45,7 +47,9 @@ export function Message({ message }: { message: { good: boolean; text: () => str
   );
 }
 
-/** 二阶和三阶课程列表末尾的毕业关入口 */
+/** 有毕业关的课程，和它们的最后一课 */
+export const GRADUATE: Record<string, string> = { "2x2": "2x2/top-corners", "3x3": "3x3/top-edges", "4x4": "4x4/parity" };
+/** 课程列表末尾的毕业关入口 */
 export const GraduateLink = ({ order }: { order: number }) =>
   <a class="graduate" href={`#/graduate/${order}`}>{t("毕业关：自己复原一颗 {n} 阶", { n: order })}</a>;
 
@@ -66,7 +70,7 @@ function Catalog({ id }: { id: string }) {
               </li>
             ))}
           </ol>
-          {(c.id === "2x2" || c.id === "3x3") && <GraduateLink order={c.order} />}
+          {c.id in GRADUATE && <GraduateLink order={c.order} />}
         </section>
       ))}
     </details>
@@ -76,13 +80,13 @@ function Catalog({ id }: { id: string }) {
 function Finish({ guide }: { guide: Guide }) {
   const next = ALL_LESSONS[doneLabel(guide.id) + 1];
   const learned = progress.has(guide.id);
-  if (learned && (guide.id === "3x3/top-edges" || guide.id === "2x2/top-corners")) return (
+  if (learned && Object.values(GRADUATE).includes(guide.id)) return (
     <>
-      <h1>{guide.order === 3 ? t("三阶的课全学完了") : t("二阶的课全学完了")}</h1>
+      <h1>{guide.order === 3 ? t("三阶的课全学完了") : guide.order === 4 ? t("四阶的课全学完了") : t("二阶的课全学完了")}</h1>
       <p>{t("最后一关：给你一颗完整打乱的魔方，从头到尾自己拼一次。卡住了可以求助，教练会告诉你下一步。")}</p>
       <div class="guide-nav">
         <a class="button" href={`#/graduate/${guide.order}`}>{t("去毕业关")}</a>
-        {guide.order === 2 && next && <a class="button quiet" href={`#/learn/${next.lesson.id}`}>{t("下一课：{title}", { title: t(next.lesson.title) })}</a>}
+        {guide.order !== 3 && next && <a class="button quiet" href={`#/learn/${next.lesson.id}`}>{t("下一课：{title}", { title: t(next.lesson.title) })}</a>}
         <a class="button quiet" href="#/solve">{t("复原手上的魔方")}</a>
         <button type="button" class="button quiet" onClick={() => guide.go(0)}>{t("从头再看一遍")}</button>
       </div>
@@ -152,7 +156,7 @@ export function GuidePanel({ id, guide }: { id: string; guide: Guide }) {
                   : round.type === "repeat" ? t("不看箭头，右手公式连做遍数：{n}。", { n: round.times })
                   : guide.done ? t("拼好了。")
                   : guide.midway && !guide.hinting ? t("公式做到一半，前面拼好的会暂时散开。别停，把它做完。")
-                  : <>{guide.round === 0 ? t("先跟着箭头做。") : t("这次自己来，卡住了就看提示。")} {leftText(round.stage, guide.left)}</>}</p>
+                  : <>{guide.round === 0 ? t("先跟着箭头做。") : t("这次自己来，卡住了就看提示。")} {leftText(round.stage, guide.left, guide.order)}</>}</p>
                 {guide.hinting && guide.hintText && !guide.done && <p class="tip">{guide.hintText()}{guide.hintWhy && <><br />{guide.hintWhy()}</>}</p>}
               </>
             )}

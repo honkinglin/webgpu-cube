@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ALL_LESSONS } from "../src/content/courses";
 import { demoStart } from "../src/content/demo";
 import { F2L, OLL, PLL } from "../src/content/algs";
-import { ALG, STAGES_2, STAGES_3 } from "../src/core/coach";
+import { ALG, STAGES_2, STAGES_4 } from "../src/core/coach";
 import { U, YELLOW } from "../src/core/cube";
 import { MASKS } from "../src/core/masks";
 import { parseAlg, tokenize } from "../src/core/notation";
@@ -17,7 +17,7 @@ describe("课程", () => {
   it("课程 id 唯一", () => expect(new Set(ids).size).toBe(ids.length));
   it("一共 27 课，正好贴满进度魔方看得见的三个面", () => expect(ids.length).toBe(27));
   it("教练里的阶段都有对应课程", () => {
-    for (const s of [...STAGES_2, ...STAGES_3]) expect(ids).toContain(s.lesson);
+    for (const s of [...STAGES_2, ...STAGES_4]) expect(ids).toContain(s.lesson);
   });
   it.each(demos.map((d) => [d.id, d.demo] as const))("%s 的演示能播完并得到预期结果", (_, d) => {
     const s = demoStart(d);

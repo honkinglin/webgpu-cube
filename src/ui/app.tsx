@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { GUIDES } from "../content/guides";
 import { Daily } from "../stage/daily";
 import { Duel } from "../stage/duel";
-import { Exam } from "../stage/exam";
+import { EXAM_ORDERS, Exam } from "../stage/exam";
 import { Guide } from "../stage/guide";
 import { Player } from "../stage/player";
 import { Scan } from "../stage/scan";
@@ -115,7 +115,7 @@ export function App() {
     stage.setFrame(host.current!);
     host.current!.parentElement!.prepend(stage.element);
   }, []);
-  useLayoutEffect(() => { if (testing) exam.setOrder(route.rest === "2" ? 2 : 3); }, [route]);
+  useLayoutEffect(() => { if (testing) exam.setOrder(EXAM_ORDERS.find((n) => String(n) === route.rest) ?? 3); }, [route]);
   useLayoutEffect(() => { if (dueling) duel.open(route.rest); }, [route]);
   // 练习和演示共用一个舞台，切换页面时交接（要早于子组件的 useEffect）
   useLayoutEffect(() => {

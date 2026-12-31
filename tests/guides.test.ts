@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ALL_LESSONS } from "../src/content/courses";
 import { demoStart } from "../src/content/demo";
-import { GUIDES } from "../src/content/guides";
+import { GUIDES, guideOrder } from "../src/content/guides";
 import { practiceState, randomTap, tapMatches } from "../src/content/practice";
+import { ALG_4, left4, stage4 } from "../src/core/coach4";
 import { ALG, followAll, nextHint, remaining, stageOf, stagesFor, stepsFor } from "../src/core/coach";
-import { F, CUBE2_CHECK, GREEN_ORANGE_CHECK, TOP_LAYER_CHECK } from "./helpers";
+import { F, CUBE2_CHECK, CUBE4_CHECK, GREEN_ORANGE_CHECK, TOP_LAYER_CHECK } from "./helpers";
 import { parseAlg, tokenize } from "../src/core/notation";
 import { scramble } from "../src/core/scramble";
 import { MASKS } from "../src/core/masks";
@@ -13,7 +14,7 @@ import type { CubeState } from "../src/core/cube";
 /** 固定随机序列，失败时可以重现 */
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const steps = Object.entries(GUIDES).flatMap(([id, list]) => list.map((s, i) => ({ name: `${id} 第 ${i + 1} 屏 ${s.title}`, id, s })));
-const orderOf = (id: string) => (id.startsWith("2x2") ? 2 : 3);
+const orderOf = guideOrder;
 const start = (s: (typeof steps)[number]["s"], id = "") => demoStart({ order: orderOf(id), ...s.demo });
 const view = (c: CubeState, mask: keyof typeof MASKS = "all") =>
   c.cubies.flatMap((q) => c.stickers(q).filter((t) => MASKS[mask](c, q, t.color)).map((t) => `${q.pos}${t.face}${t.color}`)).sort().join();
@@ -93,6 +94,27 @@ describe("傻瓜式课程", () => {
       }
     }
   });
+  it.each([[0, 2, false], [0, 4, false], [0, 6, false], [1, 2, false], [1, 3, false], [1, 5, false], [3, 3, false], [5, 2, false], [7, 1, false], [6, -1, true], [9, -1, true]])("四阶练习 第 %i 步 差 %i 特殊 %s：出题正确，跟着提示一定能完成", (step, left, parity) => {
+    const random = seeded(step * 100 + left + 7);
+    for (let i = 0; i < 12; i++) {
+      const c = practiceState(step, left, random, 4, parity);
+      expect([stage4(c), left4(c, step)]).toEqual([step, left]);
+      for (let guard = 0; stage4(c) <= step; guard++) {
+        const h = nextHint(c);
+        if (h.done || guard > 30) throw new Error("提示没有把这一阶段做完");
+        c.applyAll(parseAlg(h.tokens.join(" "), 4));
+      }
+    }
+  });
+  it("四阶的跟转做完，都得到想要的结果", () => {
+    for (const { id, s, name } of steps) {
+      if (!id.startsWith("4x4") || s.kind !== "turn" || s.demo.fromSolved || s.demo.base) continue;
+      const c = start(s, id), seen = view(c, s.demo.mask);
+      c.applyAll(parseAlg(s.demo.alg, 4));
+      expect(c.isSolved(), name).toBe(true);
+      expect(view(c, s.demo.mask), name).not.toBe(seen);
+    }
+  });
   it("点一点的题目，正面看得见的小块里一定有答案", () => {
     const random = seeded(9);
     for (let i = 0; i < 60; i++) {
@@ -104,12 +126,13 @@ describe("傻瓜式课程", () => {
   it("正文提到的颜色与画面一致", () => GREEN_ORANGE_CHECK());
   it("后五课写到的图案与画面一致", () => TOP_LAYER_CHECK());
   it("二阶三课写到的图案与画面一致", () => CUBE2_CHECK());
+  it("四阶四课写到的图案与画面一致", () => CUBE4_CHECK());
   it("分段练习首尾相接，接起来就是整条公式", () => {
-    for (const [id, alg] of [["3x3/middle", ALG.midRight], ["3x3/yellow-face", ALG.sune], ["3x3/top-corners", ALG.corners], ["3x3/top-edges", ALG.edges]]) {
-      const parts = GUIDES[id].filter((s) => /半段：|^第.段：/.test(s.title));
+    for (const [id, alg] of [["3x3/middle", ALG.midRight], ["3x3/yellow-face", ALG.sune], ["3x3/top-corners", ALG.corners], ["3x3/top-edges", ALG.edges], ["4x4/edges", ALG_4.pair], ["4x4/parity", ALG_4.flip]]) {
+      const n = orderOf(id), parts = GUIDES[id].filter((s) => /半段：|第.段：/.test(s.title));
       expect(parts.map((s) => s.demo.alg).join(" "), id).toBe(alg);
       const all = parts.map((s) => s.demo);
-      all.slice(1).forEach((d, i) => expect(view(demoStart({ order: 3, ...d }))).toBe(view(demoStart({ order: 3, ...all[i] }).applyAll(parseAlg(all[i].alg, 3)))));
+      all.slice(1).forEach((d, i) => expect(view(demoStart({ order: n, ...d }))).toBe(view(demoStart({ order: n, ...all[i] }).applyAll(parseAlg(all[i].alg, n)))));
     }
   });
   it("公式做到一半也认得出接下来该转哪一步", () => {

@@ -4,14 +4,14 @@ import { B, COLOR_NAMES, D, F, L, R, U } from "../core/cube";
 import { describeToken } from "../core/notation";
 import { msg, t } from "../i18n/t";
 import { stickers } from "../stage/palette";
-import { SCAN_FACES, type Scan, type ScanOrder } from "../stage/scan";
+import { SCAN_FACES, SCAN_ORDERS, type Scan } from "../stage/scan";
 import { sound } from "../stage/sound";
 import { useStore } from "../stage/store";
 import { Confetti } from "./result";
 import { StickerSwitch, Symbol } from "./stickers";
 import { Tokens } from "./text";
 
-/** 每一面该怎么拿。三阶认中心颜色，二阶没有中心，只能说怎么转过去 */
+/** 每一面该怎么拿。三阶认中心颜色，二阶和四阶没有固定的中心，只能说怎么转过去 */
 const HOLD_3: Record<number, string> = {
   [F]: msg("绿色中心对着你，黄色中心朝上。"),
   [R]: msg("橙色中心对着你，黄色中心仍然朝上。"),
@@ -67,7 +67,7 @@ function Entry({ scan }: { scan: Scan }) {
       <div class="scan-head">
         <h1>{t("复原手上的魔方")}</h1>
         <div class="tray" role="group" aria-label={t("魔方阶数")}>
-          {([2, 3] as ScanOrder[]).map((n) => <button type="button" key={n} aria-pressed={n === order} onClick={() => scan.setOrder(n)}>{t("{n} 阶", { n })}</button>)}
+          {SCAN_ORDERS.map((n) => <button type="button" key={n} aria-pressed={n === order} onClick={() => scan.setOrder(n)}>{t("{n} 阶", { n })}</button>)}
         </div>
       </div>
       <nav class="scan-faces" aria-label={t("六个面")}>

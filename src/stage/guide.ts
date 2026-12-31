@@ -3,7 +3,7 @@ import { follow, followStrict } from "../core/coach";
 import { invertMoves, parseAlg, parseToken, tokenize } from "../core/notation";
 import { msg, t } from "../i18n/t";
 import { demoStart } from "../content/demo";
-import { GUIDES, type GuideStep, type Option } from "../content/guides";
+import { GUIDES, guideOrder, type GuideStep, type Option } from "../content/guides";
 import type { MaskName } from "../core/masks";
 import { learnHold, practiceState, randomTap, randomTokens, tapMatches, type TapTarget } from "../content/practice";
 import { scramble } from "../core/scramble";
@@ -14,6 +14,7 @@ import { Tracker, explainTurn } from "./tracker";
 
 /** 随机练习里每个阶段只亮出该看的贴纸 */
 const PRACTICE_MASK: MaskName[] = ["whiteEdges", "whiteEdges", "firstLayer", "twoLayers", "yellowEdges", "yellow", "all", "all"];
+const PRACTICE_MASK_4: MaskName[] = ["centers", "centersEdges", ...PRACTICE_MASK];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const KIND = ["", msg("中心块"), msg("棱块"), msg("角块")];
 const IS = ["", msg("这是中心块。"), msg("这是棱块。"), msg("这是角块。")];
@@ -67,6 +68,7 @@ export class Guide extends Store {
   /** 只有要换拿法的课才需要整体转动 */
   get rotations() {
     const g = this.goal;
+    if (g?.type === "solve" && this.order === 4) return g.parity || [0, 4, 5].includes(g.stage);
     return g?.type === "solve" ? g.stage === 2 || g.stage === 3 : this.tokens.some((t) => /^[xyz]/.test(t));
   }
   private get arrow() {
@@ -103,7 +105,7 @@ export class Guide extends Store {
 
   open(id: string, fresh = false) {
     this.id = id;
-    this.order = id.startsWith("2x2") ? 2 : 3;
+    this.order = guideOrder(id);
     this.steps = GUIDES[id];
     this.passed = false;
     this.go(fresh ? 0 : Math.min(this.places[id] ?? 0, this.steps.length - 1));
@@ -180,8 +182,8 @@ export class Guide extends Store {
       if (this.round === 0) this.load(learnHold());
       this.tokens = tokenize(Array(g.times).fill(g.alg).join(" "));
     } else {
-      this.load(practiceState(g.stage, g.left, Math.random, this.order), PRACTICE_MASK[g.stage]);
-      this.tracker = new Tracker(this.state, g.stage === 0);
+      this.load(practiceState(g.stage, g.left, Math.random, this.order, g.parity), (this.order === 4 ? PRACTICE_MASK_4 : PRACTICE_MASK)[g.stage]);
+      this.tracker = new Tracker(this.state, this.order === 3 && g.stage === 0);
       // 第一轮带着做，后两轮自己来
       if (this.round === 0) this.askHint();
     }
@@ -287,7 +289,7 @@ export class Guide extends Store {
   private onFreeMove(move: Move, stage: number) {
     if (this.order === 3 && !isRotation(move, 3) && move.from === 1) return void this.bounce(move, () => t("这一课用不到中间那层，请从边上的层开始拖。"));
     // 跟着箭头时转错就退回，免得把前面拼好的弄乱
-    if (stage >= 2 && this.hinting && !followStrict(this.tokens, this.cursor, move, this.order)) return void this.bounce(move, this.explain(move));
+    if ((stage >= 2 || this.order === 4) && this.hinting && !followStrict(this.tokens, this.cursor, move, this.order)) return void this.bounce(move, this.explain(move));
     const tracker = this.tracker!;
     tracker.push(move, this.state);
     if (tracker.step > stage) {

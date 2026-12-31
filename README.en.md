@@ -15,9 +15,9 @@ Play it at <https://webgpu-cube.vercel.app>
 - **Send to a friend**: get a link after a solve. Your friend gets the same scramble and sees who was faster.
 - **Works offline**: after the first visit you can play and take lessons without a connection, and install it like an app.
 - **Coach** (2×2 to 4×4): reads your cube as it is now, gives you one small step at a time and tells you why. Follow it and it moves on by itself. Turn something else and it gives a new hint for the new position.
-- **Graduation** (2×2 and 3×3): solve a fully scrambled cube from start to finish and ask for a hint only when you're stuck. Afterward it shows which step took the most hints and which lesson to review.
-- **Solve your own cube** (2×2 and 3×3): enter the colors of a real cube. The site checks them, points at the piece you got wrong, then walks you through the solve one turn at a time.
-- **Lessons**: basics, 2×2, 3×3, faster 3×3 (CFOP), 4×4, 5×5, 6×6 and up. 27 lessons in total, and every case plays step by step on the 3D cube. Each finished lesson adds a sticker to your progress cube. The basics and all the 2×2 and 3×3 lessons are hands-on: arrows are drawn on the cube, you make each turn yourself, and a wrong turn is explained and turned back.
+- **Graduation** (2×2 to 4×4): solve a fully scrambled cube from start to finish and ask for a hint only when you're stuck. Afterward it shows which step took the most hints and which lesson to review.
+- **Solve your own cube** (2×2 to 4×4): enter the colors of a real cube. The site checks them, points at the piece you got wrong, then walks you through the solve one turn at a time.
+- **Lessons**: basics, 2×2, 3×3, faster 3×3 (CFOP), 4×4, 5×5, 6×6 and up. 27 lessons in total, and every case plays step by step on the 3D cube. Each finished lesson adds a sticker to your progress cube. The basics and all the 2×2, 3×3 and 4×4 lessons are hands-on: arrows are drawn on the cube, you make each turn yourself, and a wrong turn is explained and turned back.
 - **Algorithm library**: 12 common F2L cases, all 57 OLL and 21 PLL, plus edge pairing and special cases for big cubes.
 - **Chinese and English**: follows your browser language. Switch at the top right and your choice is remembered.
 - **Dark mode and sound**: dark by default with a light option. Sound can be turned off. Both are at the top right.
