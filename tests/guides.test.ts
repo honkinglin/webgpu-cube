@@ -5,9 +5,10 @@ import { demoStart } from "../src/content/demo";
 import { GUIDES, guideOrder } from "../src/content/guides";
 import { practiceState, randomTap, tapMatches } from "../src/content/practice";
 import { ALG_4, left4, stage4 } from "../src/core/coach4";
+import { ALG_5 } from "../src/core/coach5";
 import { ALG, followAll, nextHint, remaining, stageOf, stagesFor, stepsFor } from "../src/core/coach";
 import { drillDone, type DrillSet } from "../src/content/drill";
-import { F, CFOP_CHECK, CUBE2_CHECK, CUBE4_CHECK, GREEN_ORANGE_CHECK, TOP_LAYER_CHECK } from "./helpers";
+import { F, CFOP_CHECK, CUBE2_CHECK, CUBE4_CHECK, CUBE5_CHECK, GREEN_ORANGE_CHECK, TOP_LAYER_CHECK } from "./helpers";
 import { parseAlg, tokenize } from "../src/core/notation";
 import { scramble } from "../src/core/scramble";
 import { MASKS } from "../src/core/masks";
@@ -29,9 +30,9 @@ describe("傻瓜式课程", () => {
       expect(last.kind === "practice" && last.rounds.length, id).toBe(3);
     }
   });
-  it.each(steps.map((x) => [x.name, x.s] as const))("%s 文字短、记号都能解析", (_, s) => {
+  it.each(steps.map((x) => [x.name, x.s, x.id] as const))("%s 文字短、记号都能解析", (_, s, id) => {
     expect(s.text.length).toBeLessThanOrEqual(75);
-    for (const m of JSON.stringify(s).matchAll(/`([^`]+)`/g)) for (const t of tokenize(m[1])) expect(() => parseAlg(t, 3)).not.toThrow();
+    for (const m of JSON.stringify(s).matchAll(/`([^`]+)`/g)) for (const t of tokenize(m[1])) expect(() => parseAlg(t, orderOf(id))).not.toThrow();
     if (s.kind === "turn" && s.notes) expect(s.notes.length).toBe(tokenize(s.demo.alg).length);
   });
   it.each(steps.filter((x) => x.s.kind === "turn" && /^[23]x/.test(x.id)).map((x) => [x.name, x.s, x.id] as const))("%s 开始时没拼好，做完就到位", (_, s, id) => {
@@ -108,11 +109,25 @@ describe("傻瓜式课程", () => {
       }
     }
   });
-  it("四阶的跟转做完，都得到想要的结果", () => {
+  it.each([[0, 2, false], [0, 3, false], [0, 5, false], [1, 2, false], [1, 3, false], [1, 4, false], [1, 1, true]])("五阶练习 第 %i 步 差 %i 特殊 %s：出题正确，跟着提示一定能完成", (step, left, parity) => {
+    const random = seeded(step * 100 + left + 7);
+    for (let i = 0; i < 8; i++) {
+      const c = practiceState(step, left, random, 5, parity);
+      expect([stageOf(c), remaining(c, step)]).toEqual([step, left]);
+      for (let guard = 0; stageOf(c) <= step; guard++) {
+        const h = nextHint(c);
+        if (h.done || guard > 50) throw new Error("提示没有把这一阶段做完");
+        // 配棱那课还没教特殊情况，不能冒出来
+        expect(!!h.lesson).toBe(parity);
+        c.applyAll(parseAlg(h.tokens.join(" "), 5));
+      }
+    }
+  }, 60000);
+  it("四阶和五阶的跟转做完，都得到想要的结果", () => {
     for (const { id, s, name } of steps) {
-      if (!id.startsWith("4x4") || s.kind !== "turn" || s.demo.fromSolved || s.demo.base) continue;
+      if (!/^[45]x/.test(id) || s.kind !== "turn" || s.demo.fromSolved || s.demo.base) continue;
       const c = start(s, id), seen = view(c, s.demo.mask);
-      c.applyAll(parseAlg(s.demo.alg, 4));
+      c.applyAll(parseAlg(s.demo.alg, orderOf(id)));
       expect(c.isSolved(), name).toBe(true);
       expect(view(c, s.demo.mask), name).not.toBe(seen);
     }
@@ -129,6 +144,7 @@ describe("傻瓜式课程", () => {
   it("后五课写到的图案与画面一致", () => TOP_LAYER_CHECK());
   it("二阶三课写到的图案与画面一致", () => CUBE2_CHECK());
   it("四阶四课写到的图案与画面一致", () => CUBE4_CHECK());
+  it("五阶三课写到的图案与画面一致", () => CUBE5_CHECK());
   it("提速四课写到的图案与画面一致", () => CFOP_CHECK());
   it("提速四课的跟转开始时没做完，做完就到位", () => {
     for (const { id, s, name } of steps) {
@@ -150,7 +166,7 @@ describe("傻瓜式课程", () => {
     expect(tokenize(OLL.find((c) => c.id === "oll-25")!.alg).slice(1)).toEqual(tokenize(OLL.find((c) => c.id === "oll-24")!.alg).slice(0, -1));
   });
   it("分段练习首尾相接，接起来就是整条公式", () => {
-    for (const [id, alg] of [["3x3/middle", ALG.midRight], ["3x3/yellow-face", ALG.sune], ["3x3/top-corners", ALG.corners], ["3x3/top-edges", ALG.edges], ["4x4/edges", ALG_4.pair], ["4x4/parity", ALG_4.flip]]) {
+    for (const [id, alg] of [["3x3/middle", ALG.midRight], ["3x3/yellow-face", ALG.sune], ["3x3/top-corners", ALG.corners], ["3x3/top-edges", ALG.edges], ["4x4/edges", ALG_4.pair], ["4x4/parity", ALG_4.flip], ["5x5/edges", ALG_5.pair], ["5x5/parity", ALG_5.parity]]) {
       const n = orderOf(id), parts = GUIDES[id].filter((s) => /半段：|第.段：/.test(s.title));
       expect(parts.map((s) => s.demo.alg).join(" "), id).toBe(alg);
       const all = parts.map((s) => s.demo);

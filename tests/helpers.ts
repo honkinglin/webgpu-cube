@@ -183,6 +183,53 @@ export function CUBE4_CHECK() {
   }
 }
 
+/** 五阶三课 */
+export function CUBE5_CHECK() {
+  type P = [number, number, number];
+  const D = 3;
+  const mid = (t: string, f: number) => { const c = at("5x5/centers", t); return [6, 7, 8, 11, 12, 13, 16, 17, 18].map((i) => c.colorAt(cellPos(5, f, i), f)); };
+  const many = (t: string, f: number, c: number) => mid(t, f).filter((x) => x === c).length;
+  // 每面中间九格，从左上到右下
+  const G = GREEN, Y = YELLOW, W = WHITE;
+  expect([many("这样的顶面", U, G), many("这样的顶面", U, Y), mid("这样的顶面", U)[4]]).toEqual([6, 3, Y]);
+  expect([2, 5, 8].map((i) => mid("先拼白色", U)[i] === W)).toEqual([false, false, false]);
+  expect(many("先拼白色", U, W)).toBe(6);
+  expect(mid("先拼白色", F)).toEqual([G, G, W, G, G, W, G, G, W]);
+  expect(mid("再拼黄色", F)).toEqual([G, G, Y, G, G, Y, G, G, Y]);
+  expect(mid("差两块", F)).toEqual([G, G, G, G, G, Y, G, G, Y]);
+  for (const t of ["只差一块斜角", "不看箭头"]) expect(mid(t, F)).toEqual([G, G, Y, G, G, G, G, G, G]);
+  for (const t of ["只差一块正边", "这时候该用"]) expect(mid(t, F)).toEqual([G, G, G, G, G, Y, G, G, G]);
+  for (const [t, n] of [["再拼黄色", 6], ["差两块", 7], ["只差一块斜角", 8], ["只差一块正边", 8], ["这时候该用", 8]] as const) {
+    expect(many(t, U, Y), t).toBe(n);
+    expect(many(t, D, W), t).toBe(9);
+  }
+  // 缺的那格是正边还是斜角
+  expect(mid("只差一块斜角", U).findIndex((c) => c !== Y) % 2).toBe(0);
+  expect(mid("只差一块正边", U).findIndex((c) => c !== Y) % 2).toBe(1);
+
+  const E = (t: string) => at("5x5/edges", t);
+  const of = (t: string, p: P) => { const c = E(t); return c.stickers(c.cubies.find((q) => String(q.pos) === String(p))!).map((x) => x.color).sort().join(); };
+  const GO = [ORANGE, GREEN].sort().join();
+  for (const t of ["找到同色", "第一段", "连起来", "不看箭头"]) expect([of(t, [0, 3, 4]), of(t, [4, 2, 4])], t).toEqual([GO, GO]);
+  expect([of("不在前面", [0, 3, 4]), of("不在前面", [4, 2, 0])]).toEqual([GO, GO]);
+  const half = "已经配好一边";
+  expect(new Set([of(half, [0, 1, 4]), of(half, [0, 2, 4]), of(half, [4, 1, 4])]).size).toBe(1);
+  expect(of(half, [0, 3, 4])).not.toBe(of(half, [0, 2, 4]));
+  // 错开之后，右前方上面那块和中间那块对没对上
+  const over = (c: ReturnType<typeof at>) => [F, R].map((f) => c.colorAt([4, 3, 4], f) === c.colorAt([4, 2, 4], f));
+  expect(over(E("第二段"))).toEqual([true, true]);
+  const wrong = E("错开以后");
+  expect([over(wrong), of("错开以后", [4, 3, 4]) === of("错开以后", [4, 2, 4])]).toEqual([[false, false], true]);
+
+  for (const t of ["最后一组", "还能用", "连起来", "不看箭头"]) {
+    const c = at("5x5/parity", t), row = (f: number, ps: P[]) => ps.map((p) => c.colorAt(p, f));
+    expect(row(U, [[1, 4, 4], [2, 4, 4], [3, 4, 4]]), t).toEqual([G, Y, G]);
+    expect(row(F, [[1, 4, 4], [2, 4, 4], [3, 4, 4]]), t).toEqual([Y, G, Y]);
+  }
+  const side = at("5x5/parity", "不在顶层前面");
+  expect([1, 2, 3].map((y) => side.colorAt([4, y, 4], F) === side.colorAt([4, 2, 4], F))).toEqual([false, true, false]);
+}
+
 /** 提速四课：核对正文描述的位置、颜色和图案 */
 export function CFOP_CHECK() {
   type P = [number, number, number];

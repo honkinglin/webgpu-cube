@@ -10,7 +10,7 @@ import { FakeStage } from "./fake-stage";
 // 音效模块一加载就要监听浏览器事件
 vi.hoisted(() => { (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {}; });
 
-const LESSONS = ["3x3/corners", "3x3/middle", "3x3/yellow-cross", "3x3/yellow-face", "3x3/top-corners", "3x3/top-edges", "2x2/first-layer", "2x2/yellow-face", "2x2/top-corners", "4x4/centers", "4x4/edges", "4x4/reduce", "4x4/parity"];
+const LESSONS = ["3x3/corners", "3x3/middle", "3x3/yellow-cross", "3x3/yellow-face", "3x3/top-corners", "3x3/top-edges", "2x2/first-layer", "2x2/yellow-face", "2x2/top-corners", "4x4/centers", "4x4/edges", "4x4/reduce", "4x4/parity", "5x5/centers", "5x5/edges", "5x5/parity"];
 const STEP: Record<string, number> = { "3x3/corners": 2, "3x3/middle": 3, "3x3/yellow-cross": 4, "3x3/yellow-face": 5, "3x3/top-corners": 6, "3x3/top-edges": 7, "2x2/first-layer": 2, "2x2/yellow-face": 5, "2x2/top-corners": 6 };
 const idle = async (g: Guide) => { for (let i = 0; i < 200 && g.busy; i++) await new Promise((r) => setTimeout(r, 10)); };
 const press = (g: Guide, alg: string) => tokenize(alg).forEach((x) => g.input(x));
@@ -38,7 +38,7 @@ describe("随机练习", () => {
     expect(g.passed).toBe(true);
   });
   // 右手公式的前三步不会弄散白色十字，所以底层角块没有“做到一半”
-  it.each(LESSONS.filter((x) => STEP[x] > 2 && !x.startsWith("4x4")))("%s 自己做到一半再要提示，会接着往下说", (id) => {
+  it.each(LESSONS.filter((x) => STEP[x] > 2 && !/^[45]x/.test(x)))("%s 自己做到一半再要提示，会接着往下说", (id) => {
     const { g, stage } = practice(id, 1);
     const alg = stageAlgs(stage)[0], first = tokenize(alg).slice(0, 3).join(" ");
     const left = g.left;
@@ -51,7 +51,7 @@ describe("随机练习", () => {
     finish(g);
   });
   // 二阶底层没有中心可参照，怎么转都算“还在拼底层”，不需要退回
-  it.each(LESSONS.filter((x) => x !== "2x2/first-layer" && !x.startsWith("4x4")))("%s 乱转之后要提示，会退回到乱转之前", async (id) => {
+  it.each(LESSONS.filter((x) => x !== "2x2/first-layer" && !/^[45]x/.test(x)))("%s 乱转之后要提示，会退回到乱转之前", async (id) => {
     const { g, stage } = practice(id, 1);
     press(g, "L D2 B F'");
     expect(stageOf(g.state)).toBeLessThan(stage);
@@ -106,6 +106,21 @@ describe("随机练习", () => {
     press(g, "R 2R U U 2R' R'");
     expect(g.done).toBe(true);
     expect(g.state.isSolved()).toBe(true);
+  });
+  it("五阶：长公式做到一半再要提示，会接着往下说；转 3R 时拖正中间那层也算对", () => {
+    const { g } = practice("5x5/parity", 1);
+    g.askHint();
+    while (!g.tokens.slice(g.cursor).join(" ").startsWith("Lw U2 Rw'")) g.help();
+    g.hinting = false;
+    press(g, "Lw U2");
+    expect([g.midway, g.done]).toEqual([true, false]);
+    g.askHint();
+    expect(g.tokens.slice(g.cursor).join(" ")).toBe("Rw' U2 Rw U2 F2 Rw F2 Lw' B2 Rw2");
+    finish(g);
+    const { g: h } = practice("5x5/centers");
+    h.go(GUIDES["5x5/centers"].findIndex((s) => s.title === "只差一块正边"));
+    press(h, "R 2R U 3L' U U 3L U 2R' R'");
+    expect([h.done, h.state.isSolved()]).toEqual([true, true]);
   });
   it("半圈可以分两下转", () => {
     const { g } = practice("3x3/top-edges", 1);

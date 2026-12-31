@@ -19,7 +19,7 @@ export const ALG_4 = {
 
 const N = 4;
 /** 用到时才算，只算一次：不拧四阶的人不用等 */
-const lazy = <T,>(make: () => T) => { let value: T | undefined; return () => (value ??= make()); };
+export const lazy = <T,>(make: () => T) => { let value: T | undefined; return () => (value ??= make()); };
 type Step = Extract<Hint, { done: false }>;
 
 // —— 把转动变成下标置换，搜索时不用搬动小块：转完之后 i 处的东西，原来在 perm[i] ——
@@ -55,12 +55,12 @@ function at(s: CubeState, homes: Vec3[]): Cubie[] {
   return homes.map((p) => byPos.get(String(p))!);
 }
 
-const TURN = (name: string, k: number) => ["", name, `${name}2`, `${name}'`][k];
-const list = (...tokens: string[]) => tokens.filter(Boolean);
-const cost = (tokens: string[]) => tokens.reduce((sum, x) => sum + ("xyz".includes(x[0]) ? 0.6 : "BD".includes(x[0]) ? 1.3 : 1), 0);
+export const TURN = (name: string, k: number) => ["", name, `${name}2`, `${name}'`][k];
+export const list = (...tokens: string[]) => tokens.filter(Boolean);
+export const cost = (tokens: string[]) => tokens.reduce((sum, x) => sum + ("xyz".includes(x[0]) ? 0.6 : "BD".includes(x[0]) ? 1.3 : 1), 0);
 
 /** 从头到尾只差一次整体转动的 24 种拿法 */
-const HOLDS = ["", "x", "x'", "x2", "z", "z'"].flatMap((a) => ["", "y", "y'", "y2"].map((b) => list(a, b)));
+export const HOLDS = ["", "x", "x'", "x2", "z", "z'"].flatMap((a) => ["", "y", "y'", "y2"].map((b) => list(a, b)));
 /** 复原后的六面配色，24 种拿法各一份 */
 const SCHEMES = HOLDS.map((h) => {
   const faces = centers.run(centerFace, h);

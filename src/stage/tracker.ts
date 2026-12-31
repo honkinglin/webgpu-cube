@@ -1,6 +1,7 @@
 import { CubeState, isRotation, type Move, type Vec3 } from "../core/cube";
 import { baseStep, followAll, nextHint, remaining, stageAlgs, stageOf } from "../core/coach";
 import { ALG_4 } from "../core/coach4";
+import { ALG_5 } from "../core/coach5";
 import { tokenize } from "../core/notation";
 import { msg, t } from "../i18n/t";
 
@@ -40,7 +41,7 @@ export class Tracker {
       this.safe = [fresh];
     } else if (now === this.step && !(state.n === 2 && now === 2 && remaining(state, 2) > this.left))
       // 二阶没有中心，底层拼到一半时认不出散没散，用拼好的块数来判断
-      this.safe = [...this.safe.slice(state.n === 4 ? -9 : state.n === 2 ? -30 : -5), fresh];
+      this.safe = [...this.safe.slice(state.n === 5 ? -20 : state.n === 4 ? -9 : state.n === 2 ? -30 : -5), fresh];
     // 公式转到一半时，拼好的块数可能碰巧更多。整条做完以后，以眼前的样子为准
     else if (state.n === 2 && now === 2 && this.safe.some((s) => this.finished(s))) this.safe = [fresh];
   }
@@ -63,7 +64,7 @@ export class Tracker {
     const fromAlg = ({ moves }: Safe): Plan | null => {
       for (const alg of moves.length ? stageAlgs(this.step, n) : []) {
         const at = followAll(tokenize(alg), moves, n);
-        if (at) return { ...at, focus: [], title: () => t("你正在做这条公式，接着做完就行。"), why: null, lesson: alg === ALG_4.flip || alg === ALG_4.swap ? "4x4/parity" : undefined };
+        if (at) return { ...at, focus: [], title: () => t("你正在做这条公式，接着做完就行。"), why: null, lesson: alg === ALG_4.flip || alg === ALG_4.swap ? "4x4/parity" : alg === ALG_5.parity ? "5x5/parity" : undefined };
       }
       return null;
     };
@@ -82,14 +83,14 @@ export class Tracker {
 
 const MID = msg("中间那层");
 const LAYERS = [[msg("左层"), MID, msg("右层")], [msg("底层"), MID, msg("顶层")], [msg("后层"), MID, msg("前层")]];
-/** 四阶分得更细：外面两层一起转，或者只转里面一层 */
+/** 四阶以上分得更细：外面两层一起转，或者只转里面一层 */
 const WIDE = [[msg("左边两层"), msg("右边两层")], [msg("下面两层"), msg("上面两层")], [msg("后面两层"), msg("前面两层")]];
 const INNER = [[msg("左数第二层"), msg("右数第二层")], [msg("下数第二层"), msg("上数第二层")], [msg("后数第二层"), msg("前数第二层")]];
 function layerName(m: Move, n: number) {
   if (isRotation(m, n)) return t("整个魔方");
   const high = m.from + m.to >= n ? 1 : 0;
   if (m.to > m.from) return t(WIDE[m.axis][high]);
-  if (n > 3 && m.from > 0 && m.to < n - 1) return t(INNER[m.axis][high]);
+  if (n > 3 && m.from > 0 && m.to < n - 1 && m.from * 2 !== n - 1) return t(INNER[m.axis][high]);
   return t(LAYERS[m.axis][m.from === 0 ? 0 : m.from === n - 1 ? 2 : 1]);
 }
 

@@ -1,5 +1,6 @@
 import { ALG } from "../core/coach";
 import { ALG_4 } from "../core/coach4";
+import { ALG_5 } from "../core/coach5";
 import { invertAlg } from "../core/notation";
 import type { Vec3 } from "../core/cube";
 import type { Demo } from "./courses";
@@ -38,7 +39,7 @@ export type Round =
   /** 公式题：从这几种情况里随机出一种 */
   | { type: "case"; set: DrillSet; items: AlgCase[] }
   /** 随机局面：把教练的第 stage 阶段做完，开始时还差 left 块 */
-  | { type: "solve"; stage: number; left: number; /** 出四阶才有的特殊情况 */ parity?: boolean };
+  | { type: "solve"; stage: number; left: number; /** 出四阶或五阶才有的特殊情况 */ parity?: boolean };
 
 const solved = { alg: "", fromSolved: true };
 const FLOWER = "F2 R2 B2 L2";
@@ -407,6 +408,82 @@ const CUBE4: Record<string, GuideStep[]> = {
   ],
 };
 
+const { parity: PARITY, corner: CORNER, side: SIDE_ONE } = ALG_5;
+const CORNER_NOTES = ["右边两层往上，送上去", "顶面转一格", "右边两层往下，收回来", "顶面再转一格", "再送上去一次", "这次顶面转半圈", "右边两层往下，收回来"];
+const SIDE_NOTES = ["右边两层往上，送上去", "顶面转一格", "正中间一层往上", "顶面转半圈", "正中间一层往下", "顶面再转一格", "右边两层往下，收回来"];
+const PARITY_NOTES = [
+  "右边两层转半圈", "后层转半圈", "顶层转半圈", "左边两层往下", "顶层转半圈",
+  "右边两层往下", "顶层转半圈", "右边两层往上", "顶层转半圈",
+  "前层转半圈", "右边两层往上", "前层转半圈", "左边两层往上", "后层转半圈", "右边两层转半圈，收尾",
+];
+const parityPart = (from: number, to: number) => PARITY.split(" ").slice(from, to).join(" ");
+/** 左前这组靠上的侧棱，和右前这组中间的棱 */
+const WING_MID: Vec3[] = [[0, 3, 4], [4, 2, 4]];
+/** 顶面差的黄色，在前面的哪里 */
+const TWO: Vec3[] = [[3, 1, 4], [3, 2, 4]], ONE_CORNER: Vec3[] = [[3, 3, 4]], ONE_SIDE: Vec3[] = [[3, 2, 4]];
+/** 和四阶完全一样的一屏，直接拿来用 */
+const from4 = (list: GuideStep[], title: string) => list.find((s) => s.title.startsWith(title))!;
+const C4 = CUBE4["4x4/centers"], E4 = CUBE4["4x4/edges"], R4 = CUBE4["4x4/reduce"];
+
+const CUBE5: Record<string, GuideStep[]> = {
+  "5x5/centers": [
+    { kind: "show", title: "五阶：正中间那块不会动", text: "每面中间有九格。正中间那块永远不动，它是什么颜色，这一面就拼什么颜色，不用再背配色。", demo: { alg: "Rw U2 Rw' F Rw2", mask: "centers", fromSolved: true } },
+    { kind: "quiz", title: "这样的顶面，该拼成什么颜色？", text: "顶面中间的九格里，绿色有六块，黄色有三块。", demo: { alg: "", base: "Rw Lw'", mask: "centers" }, options: [
+      { text: "绿色，它比较多", why: "多少不算数。看正中间那一块：它是黄色，而且不会动。" },
+      { text: "黄色，正中间是黄色", why: "对。先看正中间，再动手。" },
+    ], answer: 1 },
+    { kind: "show", title: "中心块分两类：正边和斜角", text: "正在闪的四块在正边上，另外四块在斜角上。它们各走各的，正边的块永远去不了斜角。", demo: { alg: "", mask: "centers" }, focus: [[1, 4, 2], [3, 4, 2], [2, 4, 1], [2, 4, 3]] },
+    { kind: "turn", title: "先拼白色：把一条送上去", text: "顶面只差右边一条，前面右边正好有一条白色。`Rw` 把三块一起送上去。", demo: { alg: "Rw", hold: "", mask: "centers" }, focus: [[3, 1, 4], [3, 2, 4], [3, 3, 4]], notes: ["右边两层往上"], done: "第一个中心随便转，没有要保护的东西。" },
+    { kind: "turn", title: "再拼黄色：送上去、转开、收回来", text: "和四阶同一招。送上去以后要收回来，底面的白色才不会散。", demo: { alg: "Rw U2 Rw'", mask: "centers" }, focus: [[3, 1, 4], [3, 2, 4], [3, 3, 4]], notes: BAR, done: "一整条三块都换过去了，白色也还在。" },
+    { kind: "turn", title: "差两块：顶面只转一格", text: "前面有一块正边和一块斜角是黄色。把 `U2` 换成 `U`，两块一起换过去。", demo: { alg: "Rw U Rw'", mask: "centers" }, focus: TWO, notes: ["右边两层往上，送上去", "顶面只转一格", "右边两层往下，收回来"], done: "一条用 `U2`，正边加斜角用 `U` 或 `U'`。" },
+    { kind: "turn", title: "只差一块斜角", text: "先送一次，再送一次。前两次顶面转一格，最后转半圈。", demo: { alg: CORNER, mask: "centers" }, focus: ONE_CORNER, notes: CORNER_NOTES, done: "七步，只换过去一块斜角。" },
+    { kind: "turn", title: "新记号：`3R`，只转正中间一层", text: "`3R` 是从右数第三层，在五阶上就是正中间那层。按键已经切到“3”，点 `3R`，再点 `3R'` 转回来。", demo: { alg: "3R 3R'", fromSolved: true }, notes: ["正中间一层往上", "正中间一层往下"], done: "它会带走正中间那块，所以转完一定要转回来。" },
+    { kind: "turn", title: "只差一块正边", text: "送上去，转一格，中间夹一段 `3R U2 3R'`，再转一格，收回来。", demo: { alg: SIDE_ONE, mask: "centers" }, focus: ONE_SIDE, notes: SIDE_NOTES, done: "也是七步，只换过去一块正边。" },
+    { kind: "quiz", title: "这时候该用哪一条？", text: "顶面只差一块黄色，看看它在正边还是斜角。", demo: { alg: SIDE_ONE, mask: "centers" }, focus: ONE_SIDE, options: [
+      { text: "斜角那条", alg: CORNER, why: "它只会换斜角。这里缺的是正边，做完反而多坏一块。" },
+      { text: "正边那条", alg: SIDE_ONE, why: "对。先认清是哪一类，再选公式。" },
+    ], answer: 1 },
+    from4(C4, "白和黄，放到左右两边"),
+    { kind: "turn", title: "不看箭头，换一块斜角", text: "先送一次，再送一次，最后转半圈。忘了就点“给我提示”。", demo: { alg: CORNER, mask: "centers" }, focus: ONE_CORNER, arrows: false, done: "记住了。中心就靠这四种：一条、两块、一块斜角、一块正边。" },
+    { kind: "practice", title: "自己拼三次中心", text: "", demo: solved, rounds: [{ type: "solve", stage: 0, left: 2 }, { type: "solve", stage: 0, left: 3 }, { type: "solve", stage: 0, left: 5 }] },
+  ],
+
+  "5x5/edges": [
+    { kind: "show", title: "目标：三块棱配成一组", text: "五阶每条边上有三块棱。以中间那块为准，把两侧的都配成和它一样，12 组都这样配。", demo: { alg: "", mask: "centersEdges" }, focus: [[1, 4, 4], [2, 4, 4], [3, 4, 4]] },
+    from4(E4, "外层随便转，中心不会散"),
+    { kind: "show", title: "找到同色的侧棱和中棱", text: "正在闪的两块颜色一样，都是绿和橙。侧棱在左前方靠上，中间那块在右前方。", demo: { alg: "", base: undo(PAIR), mask: "centersEdges" }, focus: WING_MID },
+    { kind: "turn", title: "第一段：`Uw'`，错开", text: "`Uw'` 是上面两层一起往右转。侧棱会移到中间那块的正上方，两面颜色都对得上。", demo: { alg: "Uw'", base: undo(`${TURN_OVER} Uw`), mask: "centersEdges" }, focus: WING_MID, notes: PAIR_NOTES.slice(0, 1), done: "对上了。中心暂时错开，这是正常的。" },
+    from4(E4, "第二段"),
+    { kind: "turn", title: "第三段：`Uw`，转回来", text: "上面两层转回来，中心恢复，刚配好的那组留在右前方。", demo: { alg: "Uw", mask: "centersEdges" }, notes: PAIR_NOTES.slice(8), done: "公式和四阶一模一样。" },
+    { kind: "turn", title: "连起来做一遍", text: "记法：错开，翻面，转回来。", demo: { alg: PAIR, mask: "centersEdges" }, focus: WING_MID, notes: PAIR_NOTES, done: "一共九步，配棱只用这一条公式。" },
+    { kind: "quiz", title: "错开以后，颜色没对上？", text: "刚做完 `Uw'`，右前方上面那块和中间那块颜色一样，但左右反着。", demo: { alg: `Uw ${TURN_OVER} ${PAIR}`, mask: "centersEdges" }, focus: [[4, 3, 4], [4, 2, 4]], options: [
+      { text: "不管它，接着翻面、转回来", alg: `${TURN_OVER} Uw`, why: "颜色反着，翻完面还是反着，配不成一组。" },
+      { text: "先转回来，把右前方翻个面，再重新做", alg: `Uw ${TURN_OVER} ${PAIR}`, why: "对。翻过面以后颜色就对得上了，用的还是中间那七步。" },
+    ], answer: 1 },
+    { kind: "turn", title: "不在前面：用外层带过来", text: "侧棱在左前方，中间那块却在右后方。`R2` 把它带到前面，再做公式。", demo: { alg: `R2 ${PAIR}`, mask: "centersEdges" }, focus: [[0, 3, 4], [4, 2, 0]], notes: ["把中间那块带到右前方", ...PAIR_NOTES], done: "只要转的是外层，怎么摆都不会弄坏中心。" },
+    { kind: "turn", title: "已经配好一边，就放到左前方", text: "左前方这组只缺上面一块，缺的那块在右前方靠下。还是同一条公式。", demo: { alg: PAIR, mask: "centersEdges" }, focus: [[0, 1, 4], [0, 2, 4], [4, 1, 4]], notes: PAIR_NOTES, done: "缺的那块补上了，左前方这组配齐。" },
+    { kind: "turn", title: "不看箭头，配一次", text: "错开，翻面，转回来。忘了就点“给我提示”。", demo: { alg: PAIR, mask: "centersEdges" }, focus: WING_MID, arrows: false, done: "记住了。接下来就是重复，直到 12 组全配好。" },
+    { kind: "practice", title: "自己配三次棱", text: "", demo: solved, rounds: [{ type: "solve", stage: 1, left: 2 }, { type: "solve", stage: 1, left: 3 }, { type: "solve", stage: 1, left: 4 }] },
+  ],
+
+  "5x5/parity": [
+    { kind: "show", title: "最后一组，两侧反了", text: "11 组都配好了，只剩这一组：中间那块是对的，两侧却反着。大约一半的机会碰到，不是你拧错了。", demo: { alg: "", base: undo(PARITY), mask: "centersEdges" }, focus: [[1, 4, 4], [3, 4, 4]] },
+    { kind: "quiz", title: "还能用配对公式吗？", text: "只剩一组没好，其他 11 组都配齐了。", demo: { alg: PARITY, mask: "centersEdges" }, options: [
+      { text: "再做一遍配对公式", alg: PAIR, why: "它一次要动两组棱。别的都好了，再做只会拆散好的。" },
+      { text: "用这一课的长公式", alg: PARITY, why: "对。它只把这一组的两侧翻过来，中心和别的棱组都不散。" },
+    ], answer: 1 },
+    { kind: "turn", title: "长公式第一段：打开", text: "有问题的那组放在顶层前面。五步，除了 `Lw` 都是半圈。", demo: { alg: parityPart(0, 5), base: undo(parityPart(5, 15)) }, notes: PARITY_NOTES.slice(0, 5), done: "记法：右，后，顶，左边往下，顶。" },
+    { kind: "turn", title: "第二段：右下，右上", text: "右边两层往下，再往上，每次后面都接 `U2`。", demo: { alg: parityPart(5, 9), base: undo(parityPart(9, 15)) }, notes: PARITY_NOTES.slice(5, 9), done: "中间这段最短，四步。" },
+    { kind: "turn", title: "第三段：收回来", text: "前层转半圈，右边往上，前层再转半圈。左边转回去，最后两个半圈收尾。", demo: { alg: parityPart(9, 15) }, notes: PARITY_NOTES.slice(9), done: "两侧翻过来了，中心和其他棱组都没坏。" },
+    { kind: "turn", title: "连起来做一遍", text: "一共 15 步。别急，跟着箭头，半圈都别漏。", demo: { alg: PARITY }, notes: PARITY_NOTES, done: "12 组棱全配好了。" },
+    { kind: "turn", title: "不在顶层前面：先带过来", text: "这组棱在右前方。`F'` 把它转到顶层前面，再做长公式。只转外层，别的都不会散。", demo: { alg: `F' ${PARITY}` }, focus: [[4, 1, 4], [4, 2, 4], [4, 3, 4]], notes: ["把这组带到顶层前面", ...PARITY_NOTES], done: "先摆好位置，再动手。" },
+    { kind: "show", title: "之后，它就是一颗三阶", text: "九格看成一个中心，三块看成一个棱。只转最外面一层，步骤和三阶一样，不会再有别的意外。", demo: { alg: "R U F' L2 D B'", fromSolved: true } },
+    from4(R4, "黄色十字"),
+    { kind: "turn", title: "不看箭头，做一遍", text: "打开，右下右上，收回来。忘了就点“给我提示”。", demo: { alg: PARITY }, arrows: false, done: "记住了。五阶要背的新公式，到这里就全了。" },
+    { kind: "practice", title: "亲手解决三次", text: "", demo: solved, rounds: [{ type: "solve", stage: 1, left: 1, parity: true }, { type: "solve", stage: 1, left: 1, parity: true }, { type: "solve", stage: 1, left: 1, parity: true }] },
+  ],
+};
+
 const algOf = (set: DrillSet, id: string) => CASES[set].find((c) => c.id === id)!;
 const A = (set: DrillSet, id: string) => algOf(set, id).alg;
 const caseRound = (set: DrillSet, ...ids: string[]): Round => ({ type: "case", set, items: ids.map((id) => algOf(set, id)) });
@@ -501,6 +578,6 @@ const CFOP: Record<string, GuideStep[]> = {
   ],
 };
 
-export const GUIDES: Record<string, GuideStep[]> = { ...BASICS_AND_3, ...CUBE2, ...CUBE4, ...CFOP };
+export const GUIDES: Record<string, GuideStep[]> = { ...BASICS_AND_3, ...CUBE2, ...CUBE4, ...CUBE5, ...CFOP };
 /** 这一课用几阶的魔方 */
-export const guideOrder = (id: string) => (id.startsWith("2x2") ? 2 : id.startsWith("4x4") ? 4 : 3);
+export const guideOrder = (id: string) => (id.startsWith("2x2") ? 2 : id.startsWith("4x4") ? 4 : id.startsWith("5x5") ? 5 : 3);

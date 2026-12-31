@@ -52,7 +52,8 @@ export interface Turnable { order: number; state: CubeState; busy: boolean; seal
 export function Keypad({ session }: { session: Turnable }) {
   const [depth, setDepth] = useState<number | "w">(1);
   const n = session.order, off = session.busy || session.sealed;
-  const depths = Math.floor(n / 2);
+  // 奇数阶五阶以上，正中间那一层也能单独转
+  const depths = n > 3 ? Math.ceil(n / 2) : 1;
   // "w" 是外面两层一起转
   const layer = depth === "w" ? (depths > 1 || session.wide ? depth : 1) : Math.min(depth, depths);
   const { expected } = session;
@@ -120,8 +121,8 @@ export function Coach({ session, full = true }: { session: Session; full?: boole
     return (
       <section class="panel-block">
         <h2>{t("{n} 阶怎么复原？", { n: session.order })}</h2>
-        <p>{t("教练目前会教二阶到四阶。更高阶用降阶法：拼中心，配棱，再当成三阶来拧。")}</p>
-        <a class="button" href={session.order === 5 ? "#/learn/5x5/centers" : "#/learn/nxn/method"}>{session.order > 5 ? t("看高阶教程") : t("看 {n} 阶教程", { n: session.order })}</a>
+        <p>{t("教练目前会教二阶到五阶。更高阶用降阶法：拼中心，配棱，再当成三阶来拧。")}</p>
+        <a class="button" href="#/learn/nxn/method">{t("看高阶教程")}</a>
       </section>
     );
   if (!session.coaching)

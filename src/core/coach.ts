@@ -4,6 +4,7 @@ import {
 } from "./cube";
 import { msg, t } from "../i18n/t";
 import { ALG_4, hint4, left4, stage4 } from "./coach4";
+import { ALG_5, hint5, left5, stage5 } from "./coach5";
 import { moveToToken, parseAlg, parseToken, tokenize } from "./notation";
 
 /**
@@ -29,6 +30,12 @@ export const STAGES_3: Stage[] = [
 export const STAGES_4: Stage[] = [
   { id: "centers", name: msg("六个中心"), lesson: "4x4/centers" },
   { id: "edges", name: msg("棱块配对"), lesson: "4x4/edges" },
+  ...STAGES_3,
+];
+/** 五阶也一样，特殊情况出在配棱的最后 */
+export const STAGES_5: Stage[] = [
+  { id: "centers", name: msg("六个中心"), lesson: "5x5/centers" },
+  { id: "edges", name: msg("棱块配对"), lesson: "5x5/edges" },
   ...STAGES_3,
 ];
 export const STAGES_2: Stage[] = [
@@ -63,7 +70,7 @@ export const ALG = {
   edges: "R U' R U R U R U' R' U' R2",
 } as const;
 
-export const stagesFor = (n: number) => (n === 2 ? STAGES_2 : n === 3 ? STAGES_3 : n === 4 ? STAGES_4 : []);
+export const stagesFor = (n: number) => (n === 2 ? STAGES_2 : n === 3 ? STAGES_3 : n === 4 ? STAGES_4 : n === 5 ? STAGES_5 : []);
 
 /** 每个世界方向“应该”是什么颜色。三阶由中心块决定，二阶由已拼好的角推断。 */
 type Colors = number[];
@@ -318,12 +325,13 @@ export function parityOf(s: CubeState): "flip" | "swap" | null {
 /** 二阶的三个阶段，对应三阶的哪几步。做法相同，跟转课和毕业关统一用三阶的编号 */
 const STEPS_2 = [2, 5, 6];
 export const stepsFor = (n: number) => (n === 2 ? STEPS_2 : stagesFor(n).map((_, i) => i));
-/** 四阶前面多了中心和棱两步，之后的编号比三阶大 2 */
-export const baseStep = (n: number) => (n === 4 ? 2 : 0);
+/** 四阶和五阶前面多了中心和棱两步，之后的编号比三阶大 2 */
+export const baseStep = (n: number) => (n > 3 ? 2 : 0);
 
 /** 当前做到第几步。二阶用三阶的编号，四阶用自己的；全部复原时比最后一步大 1 */
 export function stageOf(s: CubeState, fullFlower = false): number {
   if (s.n === 4) return stage4(s);
+  if (s.n === 5) return stage5(s);
   const h = nextHint(s, fullFlower);
   return h.done ? STAGES_3.length : stepsFor(s.n)[h.stage];
 }
@@ -338,6 +346,7 @@ const TOP_STAGES: Record<number, { alg: string; goal: (c: Ctx) => boolean }> = {
 /** 每一步会用到的公式 */
 export const stageAlgs = (stage: number, n = 3): string[] =>
   n === 4 ? (stage === 0 ? [] : stage === 1 ? [ALG_4.pair] : [...stageAlgs(stage - 2), ...(stage === 6 ? [ALG_4.flip] : stage === 9 ? [ALG_4.swap] : [])])
+  : n === 5 ? (stage === 0 ? [] : stage === 1 ? [ALG_5.pair, ALG_5.parity] : stageAlgs(stage - 2))
   : stage === 2 ? [ALG.trigger] : stage === 3 ? [ALG.midRight, ALG.midLeft] : TOP_STAGES[stage] ? [TOP_STAGES[stage].alg] : [];
 
 /**
@@ -347,6 +356,7 @@ export const stageAlgs = (stage: number, n = 3): string[] =>
  */
 export function remaining(s: CubeState, stage: number): number {
   if (s.n === 4) return left4(s, stage);
+  if (s.n === 5) return left5(s, stage);
   const { ctx } = orient(s);
   const top = TOP_STAGES[stage];
   if (top) return top.goal(ctx) ? 0 : repeatAlg(ctx, top.alg, top.goal).times;
@@ -424,6 +434,7 @@ export function followAll(tokens: string[], moves: Move[], n: number): { tokens:
  */
 export function nextHint(s: CubeState, fullFlower = false): Hint {
   if (s.n === 4) return hint4(s);
+  if (s.n === 5) return hint5(s);
   if (s.isSolved()) return { done: true };
   const stages = stagesFor(s.n);
   if (!stages.length) throw new Error(`教练暂不支持 ${s.n} 阶`);

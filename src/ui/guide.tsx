@@ -32,7 +32,7 @@ export function GuideDeck({ guide }: { guide: Guide }) {
 
 const leftText = (stage: number, n: number, order: number): string =>
   n < 0 ? t("这次有四阶才会遇到的情况，先认一认是哪一种。")
-  : order === 4 ? (stage === 0 ? t("还差 {n} 个中心。", { n }) : stage === 1 ? t("还差 {n} 组棱。", { n }) : leftText(stage - 2, n, 3))
+  : order > 3 ? (stage === 0 ? t("还差 {n} 个中心。", { n }) : stage === 1 ? t("还差 {n} 组棱。", { n }) : leftText(stage - 2, n, 3))
   : stage < 4 ? t("还差 {n} 块。", { n }) : n ? t("公式还要做 {n} 遍。", { n }) : t("只差把顶层转正。");
 
 const doneLabel = (id: string) => ALL_LESSONS.findIndex((l) => l.lesson.id === id);

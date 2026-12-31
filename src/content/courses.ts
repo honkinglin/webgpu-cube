@@ -1,5 +1,6 @@
 import type { MaskName } from "../core/masks";
 import { ALG } from "../core/coach";
+import { ALG_5 } from "../core/coach5";
 
 /**
  * 课程内容。写法约定：
@@ -381,7 +382,8 @@ const cube5: Course = {
         ),
         cases(
           cn(5, "交换一整条", "把前面的一条送上去，转走，再收回来。", "Rw U2 Rw'", "centers"),
-          cn(5, "交换斜角上的一块", "最后两面只差一块斜角时使用。", "Rw U Rw' U Rw U2 Rw'", "centers"),
+          cn(5, "交换斜角上的一块", "最后两面只差一块斜角时使用。", ALG_5.corner, "centers"),
+          cn(5, "交换正边上的一块", "最后两面只差一块正边时使用。`3R` 只转正中间那一层。", ALG_5.side, "centers"),
         ),
         tip("中心块分两类：斜角上的和正边上的，它们不会互换位置。找块的时候先看清是哪一类。"),
       ],

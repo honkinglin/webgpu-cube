@@ -59,8 +59,10 @@ export function moveToToken(m: Move, n: number): string {
   const t = ((m.turns % 4) + 4) % 4;
   const suffix = (positive: boolean) => (t === 2 ? "2" : (t === 3) === positive ? "" : "'");
   if (m.from === 0 && m.to === n - 1) return "xyz"[m.axis] + suffix(true);
-  const upper = m.to === n - 1 || (m.from !== 0 && m.from >= (n - 1) / 2 && m.from + m.to !== n - 1);
-  if (n % 2 && m.from === m.to && m.from === (n - 1) / 2)
+  const upper = m.to === n - 1 || (m.from !== 0 && m.from >= (n - 1) / 2 && m.from + m.to !== n - 1)
+    || (n > 3 && m.from === m.to && m.from === (n - 1) / 2);
+  // 五阶以上的 M 是中间好几层一起转，只转正中间一层要写成 3R 这样
+  if (n === 3 && m.from === 1 && m.to === 1)
     return "MES"[m.axis] + suffix(m.axis === 2);
   const name = (upper ? "RUF" : "LDB")[m.axis];
   const near = upper ? n - 1 - m.to : m.from;
