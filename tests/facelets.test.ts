@@ -7,7 +7,7 @@ import { parseAlg } from "../src/core/notation";
 import { scramble } from "../src/core/scramble";
 
 const rng = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-const start = (n: number) => (n === 3 ? learnHold() : new CubeState(n));
+const start = (n: number) => (n % 2 ? learnHold(n) : new CubeState(n));
 const texts = (c: Checked) => (c.ok ? [] : c.problems.map((p) => p.text()));
 /** 把一块上的贴纸按顺序轮换 */
 function cycle(s: CubeState, cells: Cells, pos: [number, number, number], faces: number[]) {
@@ -30,21 +30,21 @@ describe("录入实物颜色", () => {
     expect(readCells(s)[F][0]).toBe(s.colorAt([0, 2, 2], F));
   });
 
-  it.each([2, 3, 4])("%i 阶：任意打乱都能认出来，且教练能带到复原", (n) => {
-    for (let seed = 1; seed <= (n === 4 ? 25 : 120); seed++) {
+  it.each([2, 3, 4, 5])("%i 阶：任意打乱都能认出来，且教练能带到复原", (n) => {
+    for (let seed = 1; seed <= (n > 3 ? 25 : 120); seed++) {
       const s = start(n).applyAll(scramble(n, rng(seed * 31 + n)));
       const cells = readCells(s);
       const r = checkCells(n, cells);
       if (!r.ok) throw new Error(`seed ${seed}: ${texts(r)}`);
       expect(readCells(r.state)).toEqual(cells);
-      for (let i = 0; i < 70; i++) {
+      for (let i = 0; i < 100; i++) {
         const h = nextHint(r.state);
         if (h.done) break;
         r.state.applyAll(parseAlg(h.tokens.join(" "), n));
       }
       expect(r.state.isSolved()).toBe(true);
     }
-  });
+  }, 90000);
 
   it("二阶怎么拿都认得出来", () => {
     for (const turn of ["", "x", "y", "z", "x y", "z2 y'"])
@@ -67,23 +67,40 @@ describe("录入实物颜色", () => {
     }
   });
 
-  it("四阶：填错任意一格都会发现，并标出这一格", () => {
-    const good = readCells(start(4).applyAll(scramble(4, rng(8))));
-    for (let face = 0; face < 6; face++) for (let i = 0; i < 16; i++) for (let c = 0; c < 6; c++) {
-      if (c === good[face][i]) continue;
+  it.each([4, 5])("%i 阶：填错任意一格都会发现，并标出这一格", (n) => {
+    const good = readCells(start(n).applyAll(scramble(n, rng(8))));
+    for (let face = 0; face < 6; face++) for (let i = 0; i < n * n; i++) for (let c = 0; c < 6; c++) {
+      // 五阶的正中心是锁住的
+      if (c === good[face][i] || (n === 5 && i === 12)) continue;
       const cells = good.map((f) => [...f]);
       cells[face][i] = c;
-      const r = checkCells(4, cells);
+      const r = checkCells(n, cells);
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.problems.some((p) => p.cells.some((x) => x.face === face && x.index === i)), `${face} ${i} ${c}`).toBe(true);
     }
-  });
+  }, 60000);
   it("四阶：棱填反了、中心放多了，都说得清楚", () => {
     const s = start(4), flip = cycle(s, readCells(s), [1, 3, 3], [U, F]);
     expect(texts(checkCells(4, flip))).toEqual([expect.stringMatching(/两块.*棱里，有一块的两格颜色填反了/)]);
     const cells = readCells(s);
     cells[F][5] = 2;
     expect(texts(checkCells(4, cells)).join()).toMatch(/正好 16 格.*白色的中心有 5 格，应该正好 4 格/);
+  });
+  it("五阶：中间棱块、侧棱、两类中心分开说", () => {
+    const s = start(5), fresh = () => readCells(s);
+    expect(texts(checkCells(5, cycle(s, fresh(), [2, 4, 4], [U, F])))).toEqual([expect.stringContaining("中间棱块的两种颜色反了")]);
+    expect(texts(checkCells(5, cycle(s, fresh(), [1, 4, 4], [U, F])))).toEqual([expect.stringMatching(/^两块.*侧棱里，有一块/)]);
+    // 前上与右上的侧面颜色互换：只换正中间的一对不可能，侧棱互换则真的转得出来
+    const swap = (i: number, j: number) => { const c = fresh(); [c[F][i], c[R][j]] = [c[R][j], c[F][i]]; return checkCells(5, c); };
+    expect(texts(swap(2, 2))).toEqual([expect.stringMatching(/位置互换.*中间棱块/)]);
+    expect(swap(1, 1).ok).toBe(true);
+    const mid = fresh(); mid[F][2] = mid[R][2];
+    expect(texts(checkCells(5, mid)).join()).toMatch(/中间棱块出现了 2 次.*还缺.*中间棱块/);
+    // 总数没错，但斜角和正边填串了
+    const mixed = fresh(); mixed[F][6] = mixed[R][7]; mixed[R][7] = fresh()[F][6];
+    const all = texts(checkCells(5, mixed)).join();
+    expect(all).toMatch(/斜角上有 5 格/);
+    expect(all).toMatch(/正边上有 5 格/);
   });
   it("说得出是哪一种错", () => {
     const s = learnHold();
@@ -105,7 +122,7 @@ describe("录入实物颜色", () => {
     expect(texts(checkCells(3, opposite)).join()).toMatch(/黄色和白色|白色和黄色/);
   });
 
-  it.each([2, 3, 4])("%i 阶：把任意一个角拧歪都会发现，照提示拧回来就好", (n) => {
+  it.each([2, 3, 4, 5])("%i 阶：把任意一个角拧歪都会发现，照提示拧回来就好", (n) => {
     for (let seed = 1; seed < 20; seed++) {
       const s = start(n).applyAll(scramble(n, rng(seed)));
       const q = s.cubies.filter((c) => pieceKind(n, c.home) === 3)[seed % 8];

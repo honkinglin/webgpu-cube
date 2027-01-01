@@ -9,6 +9,7 @@ it("统计用的路径按页面归类", () => {
   expect(pageOf("#/daily")).toEqual({ route: "/daily", path: "/daily" });
   expect(pageOf("#/play/history")).toEqual({ route: "/play/history", path: "/play/history" });
   expect(pageOf("#/graduate/2")).toEqual({ route: "/graduate/[order]", path: "/graduate/2" });
+  expect(pageOf("#/graduate/5")).toEqual({ route: "/graduate/[order]", path: "/graduate/5" });
   expect(pageOf("#/graduate/随便")).toEqual({ route: "/graduate", path: "/graduate" });
   expect(pageOf("#/learn/cube3/daisy")).toEqual({ route: "/learn/[lesson]", path: "/learn/cube3/daisy" });
   expect(pageOf("#/learn/cube3/daisy/text")).toEqual({ route: "/learn/[lesson]/text", path: "/learn/cube3/daisy/text" });

@@ -278,7 +278,7 @@ main { height: 100%; --side: 25rem; }
 .scan-grid button { display: grid; place-items: center; aspect-ratio: 1; border-radius: .55rem; background: var(--sticker); box-shadow: inset 0 -.2rem 0 rgb(0 0 0 / .2), inset 0 .1rem 0 rgb(255 255 255 / .28); }
 .scan-grid .blank { background: #3a414e; box-shadow: inset 0 .15rem 0 rgb(0 0 0 / .35); }
 .scan-grid [aria-pressed="true"] { outline: .22rem solid var(--yellow); outline-offset: .06rem; z-index: 1; }
-.palette { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.palette { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
 .palette .sticker-key { aspect-ratio: auto; min-height: 3.25rem; display: grid; align-content: center; justify-items: center; line-height: 1.25; font-size: 1.0625rem; }
 .palette b { font-weight: 600; }
 .symbol { width: 1.1rem; height: 1.1rem; fill: currentColor; opacity: .85; }
@@ -306,8 +306,9 @@ main { height: 100%; --side: 25rem; }
 .exam h1 { font-size: 1.75rem; }
 .exam h2 { font-size: 1.125rem; }
 .exam-again { justify-self: start; }
-.helps { display: grid; gap: .5rem; }
-.helps li { display: grid; grid-template-columns: minmax(5.5rem, auto) 1fr 1.5rem; gap: .75rem; align-items: center; }
+/* 各行共用一套列宽，条的长短才能互相比 */
+.helps { display: grid; grid-template-columns: fit-content(9.5rem) 1fr 1.5rem; gap: .5rem .75rem; }
+.helps li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 .helps .bar { height: .75rem; border-radius: .3rem; background: var(--wash); overflow: hidden; }
 .helps .bar i { display: block; height: 100%; border-radius: .3rem; background: var(--ink-soft); }
 .helps .most .bar i { background: var(--yellow); }
@@ -465,7 +466,7 @@ main { height: 100%; --side: 25rem; }
   .scan h1 { font-size: 1.375rem; }
   .scan-hold p { min-height: 0; }
   .scan-head .tray > button { height: 2rem; }
-  .palette .sticker-key { min-height: 2.9rem; }
+  .palette .sticker-key { min-height: 2.9rem; padding-inline: .1rem; }
   .guided .deck { padding-bottom: .5rem; }
   .guided .stage-host { height: 31svh; }
   .guided .panel-body { padding: .9rem 1rem 1.5rem; gap: .8rem; min-height: 0; }
@@ -487,8 +488,8 @@ main { height: 100%; --side: 25rem; }
 @media (max-width: 860px) {
   /* 有箭头时只留下用得到的那一排，给课文腾地方 */
   .keypad-wrap[data-want="spin"] .layers, .keypad-wrap[data-want="layer"] .spins { display: none; }
-  /* 四阶有十个阶段，窄屏只显示正在做的，免得把提示挤出屏幕 */
-  .exam .stages:has(li:nth-child(9)) li:not(.now) { display: none; }
+  /* 四阶和五阶有十个阶段，窄屏只显示正在做的，免得把提示挤出屏幕 */
+  :is(.exam, .scan) .stages:has(li:nth-child(9)) li:not(.now) { display: none; }
 }
 @media (max-width: 860px) {
   /* 公式练习多出来的按键并成一排，公式里没有 z */

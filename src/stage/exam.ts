@@ -1,5 +1,5 @@
 import { CubeState, invertMove, isRotation, type Cubie, type Move } from "../core/cube";
-import { followStrict, stagesFor, stepsFor } from "../core/coach";
+import { followStrict, stagesFor, stepsFor, type Stage as Step } from "../core/coach";
 import { invertMoves, parseToken } from "../core/notation";
 import { scramble } from "../core/scramble";
 import { learnHold } from "../content/practice";
@@ -9,10 +9,13 @@ import type { Stage } from "./stage";
 import { Store, readLocal, writeLocal } from "./store";
 import { Tracker, explainTurn, type Plan, type Safe } from "./tracker";
 
-export type ExamOrder = 2 | 3 | 4;
-export const EXAM_ORDERS: ExamOrder[] = [2, 3, 4];
-/** 四阶的两种特殊情况单独记，好让人知道该回去补哪一课 */
-const PARITY = { id: "parity", name: msg("两种特殊情况"), lesson: "4x4/parity" };
+export type ExamOrder = 2 | 3 | 4 | 5;
+export const EXAM_ORDERS: ExamOrder[] = [2, 3, 4, 5];
+/** 四阶和五阶的特殊情况单独记，好让人知道该回去补哪一课 */
+const PARITY: Partial<Record<ExamOrder, Step>> = {
+  4: { id: "parity", name: msg("两种特殊情况"), lesson: "4x4/parity" },
+  5: { id: "parity", name: msg("最后一组棱反了"), lesson: "5x5/parity" },
+};
 export type ExamPhase = "intro" | "running" | "done";
 interface SavedSafe { cubies: Cubie[]; moves: Move[] }
 interface Saved { phase: ExamPhase; cubies: Cubie[]; safe: SavedSafe; moves: number; helps: number[]; previous: number | null }
@@ -49,7 +52,7 @@ export class Exam extends Store {
   get busy() { return this.locked; }
   get stages() { return stagesFor(this.order); }
   /** 统计求助时的分类 */
-  get rows() { return this.order === 4 ? [...this.stages, PARITY] : this.stages; }
+  get rows() { const extra = PARITY[this.order]; return extra ? [...this.stages, extra] : this.stages; }
   /** 正在做第几个阶段；全部完成时等于阶段总数 */
   get at() {
     if (this.phase === "done") return this.stages.length;
@@ -248,7 +251,7 @@ export class Exam extends Store {
     const tracker = this.tracker;
     this.message = null;
     this.plan = tracker.plan();
-    const row = this.plan?.lesson === PARITY.lesson ? this.stages.length : this.at;
+    const row = this.plan?.lesson && this.plan.lesson === PARITY[this.order]?.lesson ? this.stages.length : this.at;
     this.helps = this.helps.map((n, i) => (i === row ? n + 1 : n));
     if (!this.plan) {
       const { moves } = tracker.last;

@@ -11,7 +11,7 @@ import { Confetti } from "./result";
 import { StickerSwitch, Symbol } from "./stickers";
 import { Tokens } from "./text";
 
-/** 每一面该怎么拿。三阶认中心颜色，二阶和四阶没有固定的中心，只能说怎么转过去 */
+/** 每一面该怎么拿。三阶和五阶认正中心的颜色，二阶和四阶没有固定的中心，只能说怎么转过去 */
 const HOLD_3: Record<number, string> = {
   [F]: msg("绿色中心对着你，黄色中心朝上。"),
   [R]: msg("橙色中心对着你，黄色中心仍然朝上。"),
@@ -90,7 +90,7 @@ function Entry({ scan }: { scan: Scan }) {
       )}
       <div class="scan-hold" aria-live="polite">
         <strong>{t("第 {n} 面，共 6 面", { n: scan.at + 1 })}</strong>
-        <p>{t((order === 3 ? HOLD_3 : HOLD_2)[face])}</p>
+        <p>{t((order % 2 ? HOLD_3 : HOLD_2)[face])}</p>
       </div>
       <div class="scan-entry">
         <div class="scan-grid" style={{ "--n": order }} role="group" aria-label={t("这一面的颜色")}>
@@ -142,7 +142,7 @@ function Solve({ scan }: { scan: Scan }) {
           </li>
         ))}
       </ol>
-      {!scan.steps && <p class="tip">{scan.order === 3
+      {!scan.steps && <p class="tip">{scan.order % 2
         ? t("拿好魔方：黄色中心朝上，绿色中心对着你，和画面一样。")
         : t("拿好魔方：回到录第一面时的拿法，和画面一样。")}</p>}
       <section class="scan-turn" aria-live="polite">

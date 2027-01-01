@@ -81,7 +81,16 @@ function identify(blank: CubeState, p: Piece, used?: Set<string>): Cubie | null 
   return null;
 }
 
+/** 奇数阶每条边正中间的棱，和角块一起就是一颗三阶。五阶的另外两块是侧棱 */
+const midEdge = (n: number, pos: Vec3) => n % 2 === 1 && pieceKind(n, pos) === 2 && pos.includes((n - 1) / 2);
+/** 同色的有两块，四阶以上才有 */
+const paired = (n: number, pos: Vec3) => n > 3 && pieceKind(n, pos) === 2 && !midEdge(n, pos);
+/** 中心块转来转去只会在同一类位置上：四阶一类，五阶分固定、正边、斜角三类 */
+const centerRing = (n: number, pos: Vec3) => pos.filter((v) => v > 0 && v < n - 1 && v * 2 !== n - 1).length;
+
 const kindName = (kind: number) => t(kind === 3 ? msg("角块") : msg("棱块"));
+/** 五阶的棱分两种，要说清楚是哪一种 */
+const kindAt = (n: number, pos: Vec3) => n === 5 && pieceKind(n, pos) === 2 ? t(midEdge(n, pos) ? msg("中间棱块") : msg("侧棱")) : kindName(pieceKind(n, pos));
 const color = (c: number) => t(COLOR_NAMES[c]);
 const name = (colors: number[]) => pieceName(colors);
 
@@ -118,18 +127,18 @@ function oddPermutation(qs: Cubie[]): boolean {
 /** 每一块都存在，但整体不可能由转动得到：说明有一处填错，或者实物被拧歪、拆装过 */
 function unreachable(s: CubeState): Problem[] {
   const out: Problem[] = [];
-  const edges = s.cubies.filter((q) => pieceKind(s.n, q.home) === 2 && s.n === 3);
+  const edges = s.cubies.filter((q) => midEdge(s.n, q.home));
   const corners = s.cubies.filter((q) => pieceKind(s.n, q.home) === 3);
   const flips = edges.filter((q) => {
     const st = s.stickers(q);
     return st.find((k) => k.face === main(st.map((x) => x.face)))!.color !== main(st.map((x) => x.color));
   }).length;
-  if (flips % 2) out.push({ cells: [], text: () => t("有一个棱块的两种颜色反了。请对照实物检查每个棱块。如果都没填错，说明这颗魔方拆装过，要把任意一个棱块取下来，翻个面再装回去。") });
+  if (flips % 2) out.push({ cells: [], text: () => s.n === 5 ? t("有一个中间棱块的两种颜色反了。请对照实物检查每条边正中间的那一块。如果都没填错，说明这颗魔方拆装过，要把任意一个中间棱块取下来，翻个面再装回去。") : t("有一个棱块的两种颜色反了。请对照实物检查每个棱块。如果都没填错，说明这颗魔方拆装过，要把任意一个棱块取下来，翻个面再装回去。") });
   const twist = corners.reduce((sum, q) => sum + twistOf(s, q), 0) % 3;
   if (twist) out.push({ cells: [], text: () => t("有一个角块被原地拧歪了。请对照实物检查每个角块。如果都没填错，捏住任意一个角块，{amount}拧一下，再把它改过来。", { amount: t(twist === 1 ? msg("逆时针") : msg("顺时针")) }) });
-  // 二阶没有中心和棱，角块怎么交换都转得出来
-  if (s.n === 3 && oddPermutation(corners) !== oddPermutation(edges))
-    out.push({ cells: [], text: () => t("有两块的位置互换了。请对照实物再检查一遍。如果都没填错，说明这颗魔方拆装时装错了，要拆下任意两个棱块互换位置。") });
+  // 二阶没有中心和棱，角块怎么交换都转得出来；四阶的中心不固定，也一样。五阶的侧棱可以单独对调，只看中间棱块
+  if (s.n % 2 && oddPermutation(corners) !== oddPermutation(edges))
+    out.push({ cells: [], text: () => s.n === 5 ? t("有两块的位置互换了。请对照实物检查角块和每条边正中间的那一块。如果都没填错，说明这颗魔方拆装时装错了，要拆下任意两个中间棱块互换位置。") : t("有两块的位置互换了。请对照实物再检查一遍。如果都没填错，说明这颗魔方拆装时装错了，要拆下任意两个棱块互换位置。") });
   return out;
 }
 
@@ -143,50 +152,54 @@ export function checkCells(n: number, cells: Cells): Checked {
 
   const found: Cubie[] = [];
   const placed = new Map<string, Piece[]>();
-  // 四阶每面有四个一样的中心，谁放哪都行，依次认领
-  const used = new Set<string>(), crowded = new Set<number>();
+  // 四阶以上每面有好几个一样的中心，谁放哪都行，依次认领
+  const used = new Set<string>(), crowded = new Map<string, Piece>();
   for (const p of pieces) {
     const loose = n > 3 && p.kind === 1;
     const q = identify(blank, p, loose ? used : undefined);
     if (loose) {
-      if (q) { used.add(String(q.home)); found.push(q); } else crowded.add(p.stickers[0].color);
+      if (q) { used.add(String(q.home)); found.push(q); } else crowded.set(`${p.stickers[0].color}/${centerRing(n, p.pos)}`, p);
       continue;
     }
     if (!q) { problems.push({ cells: p.cells, text: whyImpossible(p) }); continue; }
     found.push(q);
     placed.set(String(q.home), [...(placed.get(String(q.home)) ?? []), p]);
   }
-  for (const c of crowded) {
-    const cells = pieces.filter((p) => p.kind === 1 && p.stickers[0].color === c).flatMap((p) => p.cells);
-    problems.push({ cells, text: () => t("{color}色的中心有 {n} 格，应该正好 {max} 格，其中有填错的。", { color: color(c), n: cells.length, max: (n - 2) ** 2 }) });
+  for (const { stickers: [{ color: c }], pos } of crowded.values()) {
+    const ring = centerRing(n, pos);
+    const cells = pieces.filter((p) => p.kind === 1 && p.stickers[0].color === c && centerRing(n, p.pos) === ring).flatMap((p) => p.cells);
+    if (n === 5) problems.push({ cells, text: () => ring === 2
+      ? t("{color}色的中心，斜角上有 {n} 格，应该正好 4 格，其中有填错的。", { color: color(c), n: cells.length })
+      : t("{color}色的中心，正边上有 {n} 格，应该正好 4 格，其中有填错的。", { color: color(c), n: cells.length }) });
+    else problems.push({ cells, text: () => t("{color}色的中心有 {n} 格，应该正好 {max} 格，其中有填错的。", { color: color(c), n: cells.length, max: (n - 2) ** 2 }) });
   }
-  // 四阶同样颜色的棱有两块，放在同一个位置时朝向总是相反，所以填反了会认成另一块
+  // 四阶的棱、五阶的侧棱，同样颜色的有两块，放在同一个位置时朝向总是相反，所以填反了会认成另一块
   const flipped = new Set<string>();
   if (n > 3) {
     const pairs = new Map<string, Piece[]>();
-    for (const p of [...placed.values()].flat()) if (p.kind === 2) {
+    for (const p of [...placed.values()].flat()) if (paired(n, p.pos)) {
       const key = p.stickers.map((s) => s.color).sort().join();
       pairs.set(key, [...(pairs.get(key) ?? []), p]);
     }
     for (const [key, same] of pairs) {
       const piece = () => name(same[0].stickers.map((s) => s.color)), cells = same.flatMap((p) => p.cells);
-      if (same.length > 2) problems.push({ cells, text: () => t("{piece}棱块出现了 {n} 次，但四阶上只有两块，其中有填错的。", { piece: piece(), n: same.length }) });
+      if (same.length > 2) problems.push({ cells, text: () => n === 5 ? t("{piece}侧棱出现了 {n} 次，但五阶上只有两块，其中有填错的。", { piece: piece(), n: same.length }) : t("{piece}棱块出现了 {n} 次，但四阶上只有两块，其中有填错的。", { piece: piece(), n: same.length }) });
       else if (same.length === 2 && [...placed.values()].some((x) => x.includes(same[0]) && x.includes(same[1]))) {
         flipped.add(key);
-        problems.push({ cells, text: () => t("两块{piece}棱里，有一块的两格颜色填反了。", { piece: piece() }) });
+        problems.push({ cells, text: () => n === 5 ? t("两块{piece}侧棱里，有一块的两格颜色填反了。", { piece: piece() }) : t("两块{piece}棱里，有一块的两格颜色填反了。", { piece: piece() }) });
       }
     }
   }
   for (const same of placed.values())
-    if (same.length > 1 && (n < 4 || same[0].kind === 3)) problems.push({
+    if (same.length > 1 && !paired(n, same[0].pos)) problems.push({
       cells: same.flatMap((p) => p.cells),
-      text: () => t("{piece}{kind}出现了 {n} 次，但真正的魔方上只有一个，其中有填错的。", { piece: name(same[0].stickers.map((s) => s.color)), kind: kindName(same[0].kind), n: same.length }),
+      text: () => t("{piece}{kind}出现了 {n} 次，但真正的魔方上只有一个，其中有填错的。", { piece: name(same[0].stickers.map((s) => s.color)), kind: kindAt(n, same[0].pos), n: same.length }),
     });
   const missing = blank.cubies.filter((q) => !placed.has(String(q.home)) && !(n > 3 && pieceKind(n, q.home) === 1)
-    && !flipped.has(blank.stickers(q).map((s) => s.color).sort().join()));
+    && !(paired(n, q.home) && flipped.has(blank.stickers(q).map((s) => s.color).sort().join())));
   if (missing.length === 1) {
     const colors = blank.stickers(missing[0]).map((s) => s.color);
-    problems.push({ cells: [], text: () => t("还缺{piece}{kind}，填错的那一块应该就是它。", { piece: name(colors), kind: kindName(colors.length) }) });
+    problems.push({ cells: [], text: () => t("还缺{piece}{kind}，填错的那一块应该就是它。", { piece: name(colors), kind: kindAt(n, missing[0].home) }) });
   }
   if (problems.length) return { ok: false, problems };
   const state = new CubeState(n, found);

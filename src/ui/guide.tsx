@@ -49,7 +49,7 @@ export function Message({ message }: { message: { good: boolean; text: () => str
 }
 
 /** 有毕业关的课程，和它们的最后一课 */
-export const GRADUATE: Record<string, string> = { "2x2": "2x2/top-corners", "3x3": "3x3/top-edges", "4x4": "4x4/parity" };
+export const GRADUATE: Record<string, string> = { "2x2": "2x2/top-corners", "3x3": "3x3/top-edges", "4x4": "4x4/parity", "5x5": "5x5/parity" };
 /** 学完这一课，接着去随机练习的哪一组 */
 export const DRILL_AFTER: Record<string, string> = { "cfop/f2l": "f2l/basic", "cfop/oll": "oll/two", "cfop/pll": "pll/two" };
 /** 课程列表末尾的毕业关入口 */
@@ -85,7 +85,7 @@ function Finish({ guide }: { guide: Guide }) {
   const learned = progress.has(guide.id);
   if (learned && Object.values(GRADUATE).includes(guide.id)) return (
     <>
-      <h1>{guide.order === 3 ? t("三阶的课全学完了") : guide.order === 4 ? t("四阶的课全学完了") : t("二阶的课全学完了")}</h1>
+      <h1>{guide.order === 5 ? t("五阶的课全学完了") : guide.order === 3 ? t("三阶的课全学完了") : guide.order === 4 ? t("四阶的课全学完了") : t("二阶的课全学完了")}</h1>
       <p>{t("最后一关：给你一颗完整打乱的魔方，从头到尾自己拼一次。卡住了可以求助，教练会告诉你下一步。")}</p>
       <div class="guide-nav">
         <a class="button" href={`#/graduate/${guide.order}`}>{t("去毕业关")}</a>

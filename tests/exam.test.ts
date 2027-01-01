@@ -37,7 +37,7 @@ async function begin(order: ExamOrder) {
 }
 /** 一直求助、照着提示转，最多做到 until 阶段 */
 async function follow(e: Exam, until = 99) {
-  for (let i = 0; i < 600 && e.phase === "running" && e.at < until; i++) {
+  for (let i = 0; i < 900 && e.phase === "running" && e.at < until; i++) {
     if (!e.plan) await e.help();
     e.input(e.plan!.tokens[e.plan!.cursor]);
   }
@@ -54,7 +54,7 @@ async function reach(at: number) {
 }
 
 describe("毕业关", () => {
-  it.each([2, 3, 4] as ExamOrder[])("%i 阶：打乱后跟着提示一定能毕业，求助记在对应的步骤上", async (order) => {
+  it.each([2, 3, 4, 5] as ExamOrder[])("%i 阶：打乱后跟着提示一定能毕业，求助记在对应的步骤上", async (order) => {
     for (let k = 0; k < 4; k++) {
       const { e } = await begin(order);
       expect(e.state.isSolved()).toBe(false);
@@ -62,7 +62,7 @@ describe("毕业关", () => {
       const seen = e.rows.map(() => 0);
       while (e.phase === "running") {
         await e.help();
-        seen[e.plan!.lesson === "4x4/parity" ? 10 : e.at]++;
+        seen[e.plan!.lesson?.endsWith("/parity") ? 10 : e.at]++;
         while (e.plan) e.input(e.plan.tokens[e.plan.cursor]);
       }
       expect(e.state.isSolved()).toBe(true);
@@ -71,7 +71,7 @@ describe("毕业关", () => {
       expect(e.moves).toBeGreaterThan(5);
       expect(examRecord(order)).toBe(e.helped);
     }
-  });
+  }, 90000);
   it("公式做到一半求助，接着往下说，不会退回小花", async () => {
     const { e } = await reach(7);
     expect(e.plan).toBeNull();
@@ -165,8 +165,8 @@ describe("毕业关", () => {
     expect(same(open(3).e)).toBe(before);
     expect(stageOf(c.state)).toBe(5);
   });
-  it("四阶：配棱做到一半关掉再打开，接着往下说", async () => {
-    const { e } = await begin(4);
+  it.each([4, 5] as ExamOrder[])("%i 阶：配棱做到一半关掉再打开，接着往下说", async (n) => {
+    const { e } = await begin(n);
     await follow(e, 1);
     expect(e.at).toBe(1);
     await e.help();
@@ -174,13 +174,29 @@ describe("毕业关", () => {
     e.input("R");
     const left = e.plan!.tokens.length - e.plan!.cursor;
     e.detach();
-    const { e: again } = open(4);
+    const { e: again } = open(n);
     expect([again.phase, again.at, again.midway]).toEqual(["running", 1, true]);
     await again.help();
     expect([again.busy, again.plan!.tokens.length - again.plan!.cursor]).toEqual([false, left]);
     await follow(again);
     expect(again.phase).toBe("done");
-  });
+  }, 60000);
+  it("五阶：最后一组棱反了时求助，单独记一项，指回那一课", async () => {
+    for (let k = 0; k < 12; k++) {
+      const { e } = await begin(5);
+      await follow(e, 1);
+      while (e.at === 1) {
+        await e.help();
+        if (e.plan!.lesson === "5x5/parity") {
+          expect(e.helps[10]).toBe(1);
+          expect(e.rows[10].lesson).toBe("5x5/parity");
+          return;
+        }
+        while (e.plan) e.input(e.plan.tokens[e.plan.cursor]);
+      }
+    }
+    throw new Error("没碰到这种情况");
+  }, 60000);
   it("二阶和三阶的进度分开保存", async () => {
     const { e } = await begin(3);
     press(e, "R");

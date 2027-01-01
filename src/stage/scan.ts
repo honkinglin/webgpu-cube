@@ -9,24 +9,26 @@ import { Store, readLocal, writeLocal } from "./store";
 
 /** 录入顺序：先绕着四个侧面转一圈，再看顶面和底面 */
 export const SCAN_FACES = [F, R, B, L, U, D];
-export type ScanOrder = 2 | 3 | 4;
-export const SCAN_ORDERS: ScanOrder[] = [2, 3, 4];
+export type ScanOrder = 2 | 3 | 4 | 5;
+export const SCAN_ORDERS: ScanOrder[] = [2, 3, 4, 5];
 type ActiveHint = Extract<Hint, { done: false }>;
 interface Saved { order: ScanOrder; cells: Record<ScanOrder, Cells>; at: number; solving: Cubie[] | null; steps: number;
   /** 正在做的这一小步是从什么样子开始的，做到了第几下 */
   base?: Cubie[]; step?: number }
 
 const CENTERS = [0, 1, 2, 3, 4, 5].map((f) => learnHold().colorAt([1, 1, 1].map((v, i) => (i === f >> 1 ? (f & 1 ? 0 : 2) : v)) as Vec3, f));
-/** 三阶的中心块由拿法决定，先替用户填好 */
+/** 奇数阶每面正中间那一格；偶数阶没有，是 -1 */
+const middle = (n: number) => (n % 2 ? (n * n - 1) / 2 : -1);
+/** 三阶和五阶的正中心由拿法决定，先替用户填好 */
 const emptyCells = (n: ScanOrder): Cells =>
-  CENTERS.map((c) => Array.from({ length: n * n }, (_, i) => (n === 3 && i === 4 ? c : -1)));
+  CENTERS.map((c) => Array.from({ length: n * n }, (_, i) => (i === middle(n) ? c : -1)));
 const validCells = (n: number, c: unknown): c is Cells =>
   Array.isArray(c) && c.length === 6 && c.every((f) => Array.isArray(f) && f.length === n * n && f.every((x) => Number.isInteger(x) && x >= -1 && x < 6));
 
 /** 复原手上的魔方：先逐面录入颜色，检查通过后由教练一步步带着转实物 */
 export class Scan extends Store {
   order: ScanOrder = 3;
-  cells: Record<ScanOrder, Cells> = { 2: emptyCells(2), 3: emptyCells(3), 4: emptyCells(4) };
+  cells: Record<ScanOrder, Cells> = { 2: emptyCells(2), 3: emptyCells(3), 4: emptyCells(4), 5: emptyCells(5) };
   /** 正在录第几面，对应 SCAN_FACES */
   at = 0;
   /** 正在填的格子，-1 表示这一面填满了 */
@@ -47,10 +49,11 @@ export class Scan extends Store {
   constructor() {
     super();
     const saved = readLocal<Saved | null>("scan", null);
+    const kept = (n: ScanOrder) => (validCells(n, saved?.cells[n]) ? saved!.cells[n] : emptyCells(n));
     if (saved && SCAN_ORDERS.includes(saved.order) && validCells(2, saved.cells?.[2]) && validCells(3, saved.cells?.[3])) {
       this.order = saved.order;
-      // 以前存的没有四阶
-      this.cells = { ...saved.cells, 4: validCells(4, saved.cells[4]) ? saved.cells[4] : emptyCells(4) };
+      // 以前存的没有四阶和五阶
+      this.cells = { ...saved.cells, 4: kept(4), 5: kept(5) };
       this.at = saved.at in SCAN_FACES ? saved.at : 0;
       if (saved.solving?.length === new CubeState(saved.order).cubies.length) {
         this.state = new CubeState(saved.order, saved.solving);
@@ -108,9 +111,9 @@ export class Scan extends Store {
   /** 这种颜色还差几格，负数是多了 */
   left(color: number) { return this.order ** 2 - this.grid.flat().filter((c) => c === color).length; }
   faceDone(face: number) { return this.grid[face].every((c) => c >= 0); }
-  locked(index: number) { return this.order === 3 && index === 4; }
+  locked(index: number) { return index === middle(this.order); }
   marked(ref: CellRef) { return !!this.problems?.some((p) => p.cells.some((c) => c.face === ref.face && c.index === ref.index)); }
-  get started() { return this.grid.flat().filter((c) => c >= 0).length > (this.order === 3 ? 6 : 0); }
+  get started() { return this.grid.flat().filter((c) => c >= 0).length > (this.order % 2 ? 6 : 0); }
 
   private firstEmpty(from = 0) {
     const f = this.grid[this.face];

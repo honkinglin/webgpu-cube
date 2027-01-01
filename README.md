@@ -27,8 +27,8 @@ There is nothing to install and no account. It's free, works offline after the f
 
 - **27 lessons**, from holding the cube to 6×6 and up. Basics, 2×2, 3×3, 4×4, 5×5 and faster 3×3 (CFOP) are fully hands-on. For 6×6 and up, every case plays step by step on the 3D cube.
 - **Coach** for 2×2 to 5×5. It reads your cube as it is now, suggests one small step and explains why.
-- **Solve your own cube**, 2×2 to 4×4. Enter the colors of a real cube. Twist checks them, points out mistakes and walks you through the solve.
-- **Graduation**. Solve a full scramble on your own, then see which step needed the most hints and which lesson to review.
+- **Solve your own cube**, 2×2 to 5×5. Enter the colors of a real cube. Twist checks them, points out mistakes and walks you through the solve.
+- **Graduation**, 2×2 to 5×5. Solve a full scramble on your own, then see which step needed the most hints and which lesson to review.
 
 ### Practice
 
