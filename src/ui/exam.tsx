@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { CubeState } from "../core/cube";
 import { describeToken } from "../core/notation";
 import { t } from "../i18n/t";
 import { EXAM_ORDERS, examRecord, type Exam } from "../stage/exam";
 import { useStore } from "../stage/store";
+import { CardButton } from "./card";
+import { graduateLink } from "./share";
 import { Message } from "./guide";
 import { Keypad } from "./play";
 import { Confetti } from "./result";
@@ -116,6 +119,13 @@ function Done({ exam }: { exam: Exam }) {
       <div class="guide-body"><div class="guide-nav">
         {weak && <a class="button" href={`#/learn/${weak.lesson}`}>{t("再学一遍：{name}", { name: t(weak.name) })}</a>}
         <button type="button" class={weak ? "button quiet" : "button"} onClick={() => void exam.start()}>{t("再来一颗")}</button>
+        <CardButton card={{
+          title: helped ? t("毕业了") : t("满分毕业"), big: t("{n} 阶", { n: exam.order }),
+          facts: [t("{n} 步", { n: exam.moves }), helped ? t("求助 {n} 次", { n: helped }) : t("全靠自己")],
+          cube: new CubeState(exam.order), url: graduateLink(exam.order),
+          text: t("我自己复原了一颗完整打乱的 {n} 阶魔方，你也来试试？", { n: exam.order }),
+          invite: t("扫一扫，来闯毕业关"), dare: t("从打乱到复原，自己拼一次"),
+        }} />
         <a class="button quiet" href="#/solve">{t("复原手上的魔方")}</a>
       </div></div>
     </>

@@ -8,6 +8,9 @@ import { sound } from "../stage/sound";
 import { useStore } from "../stage/store";
 import { helpText } from "./records";
 import { compare } from "./duel";
+import { CubeState } from "../core/cube";
+import { parseAlg } from "../core/notation";
+import { CardButton, type Card } from "./card";
 import { ShareButton, dailyLink, duelLink, duelText } from "./share";
 import { SplitAdvice } from "./splits";
 import { formatTime, sayTime } from "./text";
@@ -54,6 +57,19 @@ export function Confetti() {
   return <canvas class="confetti" ref={ref} aria-hidden="true" />;
 }
 
+/** 图上的二维码始终是这一道打乱，每日挑战过了当天也能比 */
+function solveCard(session: Session, daily: boolean): Card {
+  const solve = { order: session.order, alg: session.scrambled, ms: session.elapsed, help: session.help };
+  return {
+    title: daily ? t("每日挑战完成") : t("{n} 阶复原", { n: session.order }),
+    big: sayTime(session.elapsed),
+    facts: [t("{n} 步", { n: session.moveCount }), session.help ? helpText(session.help) : t("全靠自己"), ...(session.newBest ? [t("新的最佳成绩")] : [])],
+    cube: new CubeState(session.order).applyAll(parseAlg(session.scrambled, session.order)),
+    url: duelLink(solve), text: duelText(solve),
+    invite: t("扫一扫，拧同一道打乱"), dare: t("看看谁更快"),
+  };
+}
+
 export function Result({ session, daily, duel, onWin }: { session: Session; daily?: Daily; duel?: Duel; onWin: () => void }) {
   useStore(session);
   const done = session.timer === "done";
@@ -90,6 +106,7 @@ export function Result({ session, daily, duel, onWin }: { session: Session; dail
           {daily?.first
             ? <ShareButton url={dailyLink()} text={t("今天的每日挑战我用了 {time}，你来试试？", { time: sayTime(session.elapsed) })} label={t("发给朋友")} />
             : solve.alg && <ShareButton url={duelLink(solve)} text={duelText(solve)} label={t("发给朋友")} />}
+          {solve.alg && <CardButton card={solveCard(session, !!daily?.first)} />}
           <button type="button" class="button quiet" onClick={() => setOpen(false)}>{t("关闭")}</button>
         </div>
       </section>

@@ -13,6 +13,9 @@ it("统计用的路径按页面归类", () => {
   expect(pageOf("#/graduate/随便")).toEqual({ route: "/graduate", path: "/graduate" });
   expect(pageOf("#/learn/cube3/daisy")).toEqual({ route: "/learn/[lesson]", path: "/learn/cube3/daisy" });
   expect(pageOf("#/learn/cube3/daisy/text")).toEqual({ route: "/learn/[lesson]/text", path: "/learn/cube3/daisy/text" });
+  expect(pageOf("#/patterns/checker")).toEqual({ route: "/patterns/[pattern]", path: "/patterns/checker" });
+  expect(pageOf("#/patterns/随便")).toEqual({ route: "/patterns", path: "/patterns" });
+  expect(pageOf("#/drill/oll/two")).toEqual({ route: "/drill", path: "/drill" });
   expect(pageOf("#/algs/oll")).toEqual({ route: "/algs/[set]", path: "/algs/oll" });
   expect(pageOf("#/learn/随便写的")).toEqual({ route: "/learn", path: "/learn" });
   expect(pageOf("#/随便写的")).toEqual({ route: "/", path: "/" });

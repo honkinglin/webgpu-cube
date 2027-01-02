@@ -22,7 +22,8 @@
     "@fontsource-variable/rubik": "^6.0.1",
     "@fontsource/zcool-qingke-huangyou": "^6.0.1",
     "@vercel/analytics": "^2.0.1",
-    "preact": "^11.3.0"
+    "preact": "^11.3.0",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.74",

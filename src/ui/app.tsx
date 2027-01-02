@@ -9,6 +9,7 @@ import { Drill } from "../stage/drill";
 import { Duel } from "../stage/duel";
 import { EXAM_ORDERS, Exam } from "../stage/exam";
 import { Guide } from "../stage/guide";
+import { PatternRun } from "../stage/pattern";
 import { Player } from "../stage/player";
 import { Scan } from "../stage/scan";
 import { Session } from "../stage/session";
@@ -25,6 +26,7 @@ import { DuelPanel } from "./duel";
 import { ExamDeck, ExamPanel } from "./exam";
 import { GuideDeck, GuidePanel } from "./guide";
 import { Attract, Home } from "./home";
+import { PatternDeck, PatternPanel } from "./pattern";
 import { PlayDeck, PlayPanel } from "./play";
 import { TopDeck, TopPanel } from "./top";
 import { ScanDeck, ScanPanel } from "./scan";
@@ -47,9 +49,10 @@ const exam = new Exam();
 const drill = new Drill();
 const topRun = new TopRun(drill);
 const cross = new CrossDrill();
+const patterns = new PatternRun();
 const attract = new Attract();
 
-const VIEWS = ["play", "daily", "duel", "solve", "graduate", "learn", "algs", "drill"] as const;
+const VIEWS = ["play", "daily", "duel", "solve", "graduate", "learn", "algs", "drill", "patterns"] as const;
 type View = "home" | (typeof VIEWS)[number];
 function readRoute(): { view: View; rest: string } {
   const [, view, ...rest] = location.hash.split("/");
@@ -109,6 +112,7 @@ export function App() {
   const home = route.view === "home";
   const solving = route.view === "solve";
   const testing = route.view === "graduate";
+  const styling = route.view === "patterns";
   const topping = route.view === "drill" && /^top(\/|$)/.test(route.rest);
   const crossing = route.view === "drill" && /^cross(\/|$)/.test(route.rest);
   const drilling = route.view === "drill" && !topping && !crossing;
@@ -130,6 +134,7 @@ export function App() {
     host.current!.parentElement!.prepend(stage.element);
   }, []);
   useLayoutEffect(() => { if (testing) exam.setOrder(EXAM_ORDERS.find((n) => String(n) === route.rest) ?? 3); }, [route]);
+  useLayoutEffect(() => { if (styling) patterns.open(route.rest); }, [route]);
   useLayoutEffect(() => { if (dueling) duel.open(route.rest); }, [route]);
   useLayoutEffect(() => { if (topping) topRun.open(route.rest === "top/full" ? "full" : "two"); }, [route]);
   useLayoutEffect(() => { if (crossing) cross.open(route.rest.split("/")[1] ?? ""); }, [route]);
@@ -141,11 +146,11 @@ export function App() {
   }, [route]);
   // 练习和演示共用一个舞台，切换页面时交接（要早于子组件的 useEffect）
   useLayoutEffect(() => {
-    const owner = home ? attract : playing ? session : today ? daily : dueling ? duel : solving ? scan : testing ? exam : drilling ? drill : topping ? topRun : crossing ? cross : guided ? guide : player;
+    const owner = home ? attract : playing ? session : today ? daily : dueling ? duel : solving ? scan : testing ? exam : drilling ? drill : topping ? topRun : crossing ? cross : styling ? patterns : guided ? guide : player;
     stage.resetView();
     owner.attach(stage);
     return () => owner.detach();
-  }, [home, playing, today, dueling, solving, testing, drilling, topping, crossing, guided]);
+  }, [home, playing, today, dueling, solving, testing, drilling, topping, crossing, styling, guided]);
   useEffect(() => stage.showLabels(!home && (!playing || session.coaching) && (!today || daily.coaching) && (!dueling || duel.coaching) && (!solving || !!scan.state)), [home, playing, today, dueling, solving, session.coaching, daily.coaching, duel.coaching, scan.state]);
   useEffect(() => stage.localize(), [i18n.lang]);
   useEffect(() => stage.setScene(theme.current), [theme.current, stickers.clear]);
@@ -156,7 +161,7 @@ export function App() {
   }, [route]);
 
   return (
-    <div class={`app view-${route.view}${guided || testing || drilling || topping || crossing ? " guided" : ""}${history ? " history" : ""}`}>
+    <div class={`app view-${route.view}${guided || testing || drilling || topping || crossing || styling ? " guided" : ""}${history ? " history" : ""}`}>
       <header class="site-head">
         <a class="brand" href="#/" aria-label={t("拧一下，首页")}>
           <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -171,7 +176,7 @@ export function App() {
         </a>
         <nav class="tray" aria-label={t("主导航")}>
           {NAV.map(([view, name, href]) => (
-            <a key={view} href={view === "learn" ? `#/learn/${lastLesson.current}` : href} aria-current={route.view === view || ((solving || today || dueling) && view === "play") || (testing && view === "learn") || (route.view === "drill" && view === "algs") ? "page" : undefined}>{t(name)}</a>
+            <a key={view} href={view === "learn" ? `#/learn/${lastLesson.current}` : href} aria-current={route.view === view || ((solving || today || dueling || styling) && view === "play") || (testing && view === "learn") || (route.view === "drill" && view === "algs") ? "page" : undefined}>{t(name)}</a>
           ))}
         </nav>
         <Tools />
@@ -185,9 +190,9 @@ export function App() {
           {playing && !history && <Result key="play" session={session} onWin={() => stage.celebrate()} />}
           {dueling && <Result key="duel" session={duel} duel={duel} onWin={() => stage.celebrate()} />}
           {today && <Result key="daily" session={daily} daily={daily} onWin={() => stage.celebrate()} />}
-          {home ? <Home daily={daily} due={drill.due.length} /> : today ? <PlayDeck key="daily" session={daily} challenge={{ title: formatDate(new Date(`${daily.day}T00:00`), { month: "long", day: "numeric" }), done: !!daily.result }} /> : dueling ? <PlayDeck key="duel" session={duel} challenge={{ title: duel.friend ? t("{n} 阶", { n: duel.order }) : "", done: !!duel.mine }} /> : playing ? <PlayDeck session={session} /> : solving ? <ScanDeck scan={scan} /> : testing ? <ExamDeck exam={exam} /> : drilling ? <DrillDeck drill={drill} /> : topping ? <TopDeck run={topRun} /> : crossing ? <CrossDeck cross={cross} /> : guided ? <GuideDeck guide={guide} /> : <PlayerDeck player={player} />}
+          {home ? <Home daily={daily} due={drill.due.length} /> : today ? <PlayDeck key="daily" session={daily} challenge={{ title: formatDate(new Date(`${daily.day}T00:00`), { month: "long", day: "numeric" }), done: !!daily.result }} /> : dueling ? <PlayDeck key="duel" session={duel} challenge={{ title: duel.friend ? t("{n} 阶", { n: duel.order }) : "", done: !!duel.mine }} /> : playing ? <PlayDeck session={session} /> : solving ? <ScanDeck scan={scan} /> : testing ? <ExamDeck exam={exam} /> : drilling ? <DrillDeck drill={drill} /> : topping ? <TopDeck run={topRun} /> : crossing ? <CrossDeck cross={cross} /> : styling ? <PatternDeck run={patterns} /> : guided ? <GuideDeck guide={guide} /> : <PlayerDeck player={player} />}
         </section>
-        {!home && <aside class="panel" aria-label={t(solving ? msg("复原手上的魔方") : testing ? msg("毕业关") : route.view === "drill" ? msg("公式练习") : today ? msg("每日挑战") : dueling ? msg("朋友的打乱") : NAV.find(([v]) => v === route.view)![1])}>
+        {!home && <aside class="panel" aria-label={t(solving ? msg("复原手上的魔方") : testing ? msg("毕业关") : styling ? msg("花样图案") : route.view === "drill" ? msg("公式练习") : today ? msg("每日挑战") : dueling ? msg("朋友的打乱") : NAV.find(([v]) => v === route.view)![1])}>
           {playing && (history ? <RecordsPanel session={session} order={route.rest === "history/3" ? 3 : session.order} /> : <PlayPanel session={session} daily={daily} />)}
           {today && <DailyPanel daily={daily} />}
           {dueling && <DuelPanel duel={duel} />}
@@ -195,6 +200,7 @@ export function App() {
           {testing && <ExamPanel exam={exam} />}
           {drilling && <DrillPanel drill={drill} />}
           {topping && <TopPanel run={topRun} />}
+          {styling && <PatternPanel run={patterns} />}
           {crossing && <CrossPanel cross={cross} />}
           {guided && <GuidePanel id={lessonId} guide={guide} />}
           {route.view === "learn" && !guided && <LearnPanel id={lessonId} player={player} />}

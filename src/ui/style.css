@@ -316,6 +316,15 @@ main { height: 100%; --side: 25rem; }
 .graduate { display: block; margin-top: .4rem; padding: .6rem .8rem; border-radius: .6rem; background: var(--wash); font-weight: 600; text-decoration: none; }
 .graduate:hover { background: var(--raise-hover); }
 
+/* —— 花样图案 —— */
+.pattern-list { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .4rem; }
+.pattern-list a { height: 100%; display: grid; justify-items: center; align-content: start; gap: .1rem; padding: .6rem .3rem; border-radius: .8rem; text-align: center; text-decoration: none; line-height: 1.35; }
+.pattern-list a:hover, .pattern-list [aria-current] { background: var(--wash); }
+.pattern-list [aria-current] { box-shadow: inset 0 0 0 .14rem var(--ink); }
+.pattern-list .diagram { width: 4.25rem; margin-bottom: .2rem; }
+.pattern-list b { font-weight: 600; font-size: .9375rem; }
+.pattern-list small { color: var(--ink-soft); font-size: .8125rem; }
+
 /* —— 成绩 —— */
 .stats { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; }
 .stats dt { font-size: .875rem; color: var(--ink-soft); }
@@ -398,6 +407,14 @@ main { height: 100%; --side: 25rem; }
 .badges { display: flex; flex-wrap: wrap; gap: .35rem; }
 .badges li { padding: .15rem .65rem; border-radius: .4rem; font-size: .9375rem; font-weight: 500; background: var(--yellow); color: var(--plastic); box-shadow: inset 0 -.15rem 0 rgb(0 0 0 / .16); }
 @keyframes rise { from { transform: translateY(1.5rem) scale(.96); opacity: 0; } }
+
+/* —— 成绩图 —— */
+.card-dialog { width: min(24rem, 100vw - 1.5rem); max-height: calc(100dvh - 1.5rem); padding: 0; border: 0; border-radius: 1.25rem; background: var(--panel); color: var(--ink); box-shadow: var(--drop); overflow: auto; }
+.card-dialog::backdrop { background: rgb(6 8 12 / .72); }
+.card-body { display: grid; gap: .75rem; justify-items: center; padding: 1rem; text-align: center; }
+.card-body img { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100dvh - 11rem); border-radius: .8rem; }
+.card-wait { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; max-height: calc(100dvh - 11rem); border-radius: .8rem; background: var(--wash); }
+.card-body .row { justify-content: center; }
 
 /* 结算卡出现时魔方上移让位 */
 @media (min-width: 861px) { .deck:has(> .result) .stage-host { margin-bottom: 4rem; } }

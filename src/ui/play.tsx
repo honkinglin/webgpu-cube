@@ -245,6 +245,11 @@ export function PlayPanel({ session, daily }: { session: Session; daily: Daily }
         <a class="button quiet" href="#/daily">{daily.doneToday ? t("看日历") : t("去拧今天的")}</a>
       </section>}
       {!session.coaching && <section class="panel-block">
+        <h2>{t("花样图案")}</h2>
+        <p>{t("棋盘、十字、方块套方块，跟着箭头几步就能拧出来。")}</p>
+        <a class="button quiet" href="#/patterns">{t("去拧图案")}</a>
+      </section>}
+      {!session.coaching && <section class="panel-block">
         <h2>{t("手上有一颗打乱的魔方？")}</h2>
         <p>{t("把它的颜色点进来，教练会一步步带你复原它。")}</p>
         <a class="button quiet" href="#/solve">{t("复原手上的魔方")}</a>

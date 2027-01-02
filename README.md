@@ -44,6 +44,8 @@ There is nothing to install and no account. It's free, works offline after the f
 - **2×2 to 10×10**, by dragging, on-screen keys or keyboard.
 - **Daily challenge** with the same 3×3 scramble for everyone.
 - **Solve history** with averages of 5 and 12, a progress chart and replays of any scramble.
+- **Patterns**: follow the arrows to make a checkerboard, a cube in a cube and seven more, then turn them back.
+- **Result image** with a QR code that opens the same scramble.
 - **Challenge links** that give a friend the same scramble and show who was faster.
 
 You can also switch between dark and light, turn off sound, and pick a sticker palette that is easier to tell apart if you mix up red and green or yellow and orange.

@@ -5,6 +5,8 @@ import { sayTime } from "./text";
 
 const site = () => location.origin + location.pathname;
 export const duelLink = (c: Challenge) => `${site()}#/duel/${encodeChallenge(c)}`;
+export const patternLink = (id: string) => `${site()}#/patterns/${id}`;
+export const graduateLink = (order: number) => `${site()}#/graduate/${order}`;
 export const dailyLink = () => `${site()}#/daily`;
 export const duelText = (c: Challenge) => t("这颗 {n} 阶魔方我用了 {time}，你来试试？", { n: c.order, time: sayTime(c.ms) });
 

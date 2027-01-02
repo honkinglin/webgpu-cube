@@ -1,5 +1,5 @@
 import { useMemo } from "preact/hooks";
-import { B, F, L, R, U, YELLOW, type Vec3 } from "../core/cube";
+import { B, F, L, R, U, YELLOW, type CubeState, type Vec3 } from "../core/cube";
 import { demoStart } from "../content/demo";
 import { stickers } from "../stage/palette";
 
@@ -32,28 +32,36 @@ export function TopDiagram({ alg, kind }: { alg: string; kind: "oll" | "pll" | /
   );
 }
 
-/** 斜视图：上、前、右三面，F2L 和高阶用 */
-export function IsoDiagram({ alg, order }: { alg: string; order: number }) {
-  const cells = useMemo(() => {
-    const s = demoStart({ order, alg });
-    const n = order, out: { points: string; fill: string }[] = [];
-    const flat = (x: number, y: number, z: number) => [42.5 + (x - z) * 36, 44 + (x + z) * 19 - y * 41 + 2];
-    const quad = (c: number[][]) => {
-      const cx = c.reduce((a, p) => a + p[0], 0) / 4, cy = c.reduce((a, p) => a + p[1], 0) / 4;
-      return c.map(([x, y]) => `${(cx + (x - cx) * 0.88).toFixed(1)},${(cy + (y - cy) * 0.88).toFixed(1)}`).join(" ");
-    };
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      const a = i / n, b = (i + 1) / n, c = j / n, d = (j + 1) / n;
-      out.push({ points: quad([flat(a, 1, c), flat(b, 1, c), flat(b, 1, d), flat(a, 1, d)]), fill: stickers.hex[s.colorAt([i, n - 1, j], U)] });
-      out.push({ points: quad([flat(a, c, 1), flat(b, c, 1), flat(b, d, 1), flat(a, d, 1)]), fill: stickers.hex[s.colorAt([i, j, n - 1], F)] });
-      out.push({ points: quad([flat(1, c, a), flat(1, c, b), flat(1, d, b), flat(1, d, a)]), fill: stickers.hex[s.colorAt([n - 1, j, i], R)] });
-    }
-    return out;
-  }, [alg, order, stickers.clear]);
+/** 斜视图的外壳，画在 85×90 的框里 */
+export const ISO_SHELL = [[42.5, 3], [80, 23.5], [80, 65], [42.5, 86], [5, 65], [5, 23.5]];
+/** 斜视图的每一格：上、前、右三面。网页和成绩图共用 */
+export function isoCells(s: CubeState): { points: number[][]; color: number }[] {
+  const n = s.n, out: { points: number[][]; color: number }[] = [];
+  const flat = (x: number, y: number, z: number) => [42.5 + (x - z) * 36, 44 + (x + z) * 19 - y * 41 + 2];
+  const quad = (c: number[][]) => {
+    const cx = c.reduce((a, p) => a + p[0], 0) / 4, cy = c.reduce((a, p) => a + p[1], 0) / 4;
+    return c.map(([x, y]) => [cx + (x - cx) * 0.88, cy + (y - cy) * 0.88]);
+  };
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const a = i / n, b = (i + 1) / n, c = j / n, d = (j + 1) / n;
+    out.push({ points: quad([flat(a, 1, c), flat(b, 1, c), flat(b, 1, d), flat(a, 1, d)]), color: s.colorAt([i, n - 1, j], U) });
+    out.push({ points: quad([flat(a, c, 1), flat(b, c, 1), flat(b, d, 1), flat(a, d, 1)]), color: s.colorAt([i, j, n - 1], F) });
+    out.push({ points: quad([flat(1, c, a), flat(1, c, b), flat(1, d, b), flat(1, d, a)]), color: s.colorAt([n - 1, j, i], R) });
+  }
+  return out;
+}
+
+const join = (points: number[][]) => points.map((p) => p.map((v) => v.toFixed(1)).join()).join(" ");
+export function CubeDiagram({ state }: { state: CubeState }) {
+  const cells = useMemo(() => isoCells(state), [state]);
   return (
     <svg class="diagram" viewBox="0 0 85 90" aria-hidden="true">
-      <polygon points="42.5,3 80,23.5 80,65 42.5,86 5,65 5,23.5" fill="#16181d" stroke="#16181d" stroke-width="4" stroke-linejoin="round" />
-      {cells.map((c, i) => <polygon key={i} points={c.points} fill={c.fill} />)}
+      <polygon points={join(ISO_SHELL)} fill="#16181d" stroke="#16181d" stroke-width="4" stroke-linejoin="round" />
+      {cells.map((c, i) => <polygon key={i} points={join(c.points)} fill={stickers.hex[c.color]} />)}
     </svg>
   );
+}
+/** 公式开始前的样子，F2L 和高阶用 */
+export function IsoDiagram({ alg, order }: { alg: string; order: number }) {
+  return <CubeDiagram state={useMemo(() => demoStart({ order, alg }), [alg, order])} />;
 }
